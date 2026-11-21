@@ -418,6 +418,14 @@ class WorkerSession(EvaluatorSession):
     def ready(self, timeout=5.0):
         return self._spec is not None
 
+    def current_spec(self) -> str:
+        """The engine's own current specification text, read-only."""
+        return self._spec.current_spec(timeout=self.request_budget)
+
+    def state(self) -> dict:
+        """The engine's counters at this point: spec_revision and time_point."""
+        return self._spec.state(timeout=self.request_budget)
+
     def _allocating(self):
         import tau_shrink
         return tau_shrink.speculative_allocation(allocator=self.allocation)

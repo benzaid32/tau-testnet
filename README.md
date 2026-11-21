@@ -783,6 +783,20 @@ For a wallet view that accounts for queued sends, use the additive commands
   is one of `queued` (in the mempool, incl. reserved-for-mining), `confirmed`
   (with `block_hash`/`block_number`/`confirmations`), `expired`, `evicted`,
   `rejected`, or `unknown`. `unknown` is a normal answer, not an error.
+  A confirmed rule transaction also carries `rule_outcome`: `path` (`shared` or
+  `clause`), the engine's `outcome`, `accepted`, `changed`, `revision_taken`,
+  `spec_revision_before`/`spec_revision_after`, and `spec_revision`. A rule
+  transaction confirmed before outcomes were recorded answers
+  `{"status": "not_recorded"}`.
+- **`getactiverules [account] [height]`** — the specification the engine was
+  actually running at a canonical height, rebuilt read-only from the committed
+  journal in a throwaway worker. `running_spec.text` is that worker's own
+  `current_spec()` and `running_spec.sha256` its stable hash; it is not the
+  append-only `application_rules` text, which still contains displaced units.
+  `clauses` is the clause registry at that height (persisted at the head,
+  replayed from clause history for an older height). If the journal does not
+  cover the height, the answer is `available: false` with a reason rather than a
+  guess from stored text.
 
 `sendtx` returns the computed `tx_hash` in its success `data`, so a wallet can
 poll `gettxstatus` immediately after queuing. When a block seals the transaction

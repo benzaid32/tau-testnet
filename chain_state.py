@@ -995,6 +995,7 @@ def _process_new_block_locked(block: Block) -> bool:
                             _proposal, execution_id=_execution_id,
                             next_snapshot=next_snapshot,
                             parent_tip_id=block.header.previous_hash,
+                            rule_outcomes=apply_result.rule_outcomes,
                         )
                 except FeeRuleError as exc:
                     logger.error(
@@ -1146,6 +1147,7 @@ def _process_new_block_locked(block: Block) -> bool:
                         time_point=_prepared.proposal_time_point,
                         canonical=_canonical_rows,
                         block=block,
+                        rule_outcomes=getattr(_prepared, "rule_outcomes", None),
                     )
                 except Exception as exc:
                     # One transaction: nothing durable happened. Discard.
@@ -1199,7 +1201,12 @@ def _process_new_block_locked(block: Block) -> bool:
                 # node ends up serving a state its own disk does not have.
                 _dispose_quietly(_proposal)
                 try:
-                    db.commit_block_and_canonical_state(block, canonical=_canonical_rows)
+                    db.commit_block_and_canonical_state(
+                        block, canonical=_canonical_rows,
+                        rule_outcomes=(getattr(_prepared, "rule_outcomes", None)
+                                       if _prepared is not None
+                                       else getattr(apply_result, "rule_outcomes", None)),
+                    )
                 except Exception as exc:
                     # One transaction: nothing durable happened. Discard.
                     logger.error(
@@ -1527,6 +1534,7 @@ def _replay_chain(start_block, path_hashes):
                             _proposal, execution_id=_execution_id,
                             next_snapshot=next_snapshot,
                             parent_tip_id=block.header.previous_hash,
+                            rule_outcomes=apply_result.rule_outcomes,
                         )
                     db.commit_prepared_block(
                         execution_id=_prepared.execution_id,
@@ -1543,11 +1551,13 @@ def _replay_chain(start_block, path_hashes):
                         plan_json=_prepared.representation_plan_json,
                         spec_revision=_prepared.proposal_spec_revision,
                         time_point=_prepared.proposal_time_point,
-                        # Journal-only, deliberately: the rebuild commits canonical
-                        # rows once, for the head it actually reached. Spelled out
-                        # so the commit-site audit can tell this from a site that
-                        # forgot them.
+                        # Canonical rows are committed once, for the head the
+                        # rebuild actually reached. The block row already exists
+                        # from ingestion; passing it lets the replay fill in rule
+                        # outcomes for history that predates this table.
                         canonical=None,
+                        block=block,
+                        rule_outcomes=_prepared.rule_outcomes,
                     )
                     _owner.mark_unavailable(f"superseded by rebuilt block #{block_number}")
                     _owner.promote(_proposal, _prepared)

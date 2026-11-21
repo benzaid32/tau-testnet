@@ -149,7 +149,7 @@ arguments keep their case except where a handler lowercases a hex id. Payload
 commands take the rest of the line verbatim as one JSON argument, and tolerate
 it being wrapped in matching single or double quotes.
 
-The full registry (28 names, `app/container.py`):
+The full registry (29 names, `app/container.py`):
 
 | Command | Grammar |
 |---|---|
@@ -163,7 +163,7 @@ The full registry (28 names, `app/container.py`):
 | `getaccountstate` | `getaccountstate <address>` — pending-aware |
 | `getsequence` | `getsequence <address>` |
 | `history` | `history <address>` — mempool only, not chain history |
-| `gettxstatus` | `gettxstatus <tx_hash>` — 64 hex chars |
+| `gettxstatus` | `gettxstatus <tx_hash>` — 64 hex chars; confirmed rule txs add `rule_outcome` |
 | `getblocks` | `getblocks [limit] [start]` — bare form returns the whole chain; with `start`, one page of `limit` heights and `next_start` |
 | `getallaccounts` | `getallaccounts` |
 | `gettaustate` | `gettaustate` |
@@ -173,6 +173,7 @@ The full registry (28 names, `app/container.py`):
 | `getruleoffers` | `getruleoffers <address> [in\|out\|all]` (default `all`) |
 | `getruleoffer` | `getruleoffer <offer_id>` — 64 hex chars |
 | `getruleconflict` | `getruleconflict <offer_id>` — advisory, node-local |
+| `getactiverules` | `getactiverules [account] [height]` — the running spec rebuilt from the journal |
 | `getapprovalrequests` | `getapprovalrequests <address> [in\|out\|all]` (default `all`) |
 | `getapprovalrequest` | `getapprovalrequest <request_id>` |
 | `getrequestid` | `getrequestid <json_payload>` |
@@ -528,6 +529,25 @@ not check satisfiability — tau-lang exposes
 bindings — so a clean result means no conflict was *observed*. See the
 [Rule sharing](../README.md#rule-sharing) section for the per-account clause
 registry and the screens a clause must pass.
+
+### Active rules
+
+`getactiverules [account] [height]` rebuilds the specification the engine was
+running at a canonical height from the committed journal, in a throwaway worker,
+and returns that worker's own `current_spec()` as `running_spec.text` with its
+`sha256`. The append-only application-rules text is not used: a later unit can
+replace an earlier one without removing it. At the head, `clauses` comes from
+the persisted clause registry; at an older height it is replayed from the
+per-block clause history, and `clauses_complete` says whether that history covers
+the height. The command is read-only and node-local. If the journal does not
+cover the height, it answers `available: false` with a reason rather than
+falling back to stored text.
+
+`gettxstatus <tx_hash>` adds `rule_outcome` to a confirmed rule transaction:
+`path` (`shared` or `clause`), `outcome`, `accepted`, `changed`,
+`revision_taken`, `spec_revision_before`, `spec_revision_after` and
+`spec_revision`. A transaction confirmed before outcome recording answers
+`{"status": "not_recorded"}`.
 
 ## Policy guard
 

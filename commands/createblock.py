@@ -935,6 +935,7 @@ def _create_block_locked(allow_empty: bool = False, wake_if_due: bool = False) -
                         execution_id=block_execution,
                         next_snapshot=apply_result.next_snapshot,
                         parent_tip_id=candidate_block.header.previous_hash,
+                        rule_outcomes=apply_result.rule_outcomes,
                     )
                 tau_commit.registry().offer(block_execution, prepared, sim_proposal)
             except Exception as exc:
