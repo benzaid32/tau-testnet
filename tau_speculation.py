@@ -210,6 +210,15 @@ class SpeculationSession:
     def state(self, *, timeout=_SESSION_DEFAULT) -> dict:
         return self._request({"op": "state"}, timeout=timeout)
 
+    def current_spec(self, *, timeout=_SESSION_DEFAULT) -> str:
+        """The worker's own current specification text (read-only)."""
+        resp = self._request({"op": "spec"}, timeout=timeout)
+        if not resp.get("ok"):
+            raise SpeculationError(
+                f"could not read the worker's spec: {_why_unusable(resp)}"
+            )
+        return str(resp.get("spec") or "")
+
     # --- disposal -------------------------------------------------------------
 
     def close(self, *, timeout: float = 5.0) -> int | None:

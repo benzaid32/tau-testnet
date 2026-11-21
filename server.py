@@ -66,6 +66,7 @@ _EXPENSIVE_COMMANDS = frozenset({
     "getapprovalpreview",
     "getapprovalslots",
     "getblocks",
+    "getactiverules",
     "getallaccounts",
     "gettaustate",
     "getgovernance",

@@ -22,8 +22,16 @@ import time
 from datetime import datetime, timezone
 
 import api_response
+import block as block_module
+from consensus.approvals import RULE_CHANGE_TX_TYPES
+from consensus.rule_offers import RULE_OFFER_TX_TYPES
 
 logger = logging.getLogger(__name__)
+
+#: Transaction types that carry a rule change. A confirmed one may have no
+#: evaluator step (an offer that is only parked, a cancel), so the receipt
+#: distinguishes that from a block that predates outcome recording.
+_RULE_TX_TYPES = frozenset(RULE_CHANGE_TX_TYPES) | frozenset(RULE_OFFER_TX_TYPES)
 
 
 def _iso_from_ms(ms) -> str:
@@ -38,6 +46,40 @@ def _iso_from_seconds(secs) -> str:
         return datetime.fromtimestamp(int(secs), tz=timezone.utc).isoformat()
     except Exception:
         return ""
+
+
+def _rule_outcome_fields(db, tx_hash: str, block_hash: str) -> dict:
+    """The apply-time rule verdict for a confirmed rule transaction.
+
+    Absent rows are not guessed: a block from before the outcome was recorded
+    says `not_recorded`, never "accepted" or "rejected".
+    """
+    try:
+        block = db.get_block_by_hash(block_hash) or {}
+        txs = block.get("transactions") or []
+        ids = block.get("tx_ids") or []
+        if len(ids) != len(txs):
+            # A block stored before tx_ids was part of the artifact still has
+            # the transactions; the hash is derivable, and this lookup must not
+            # silently lose the not_recorded answer for an old rule tx.
+            ids = [block_module.compute_tx_hash(tx) for tx in txs]
+        if tx_hash not in ids:
+            return {}
+        tx = txs[ids.index(tx_hash)]
+        operations = tx.get("operations") if isinstance(tx, dict) else None
+        rule_text = operations.get("0") if isinstance(operations, dict) else None
+        is_rule = (
+            isinstance(rule_text, str) and bool(rule_text.strip())
+        ) or (
+            isinstance(tx, dict) and tx.get("tx_type") in _RULE_TX_TYPES
+        )
+        if not is_rule:
+            return {}
+        outcome = db.get_rule_outcome(tx_hash, block_hash)
+        return {"rule_outcome": outcome or {"status": "not_recorded"}}
+    except Exception:
+        logger.exception("Failed to resolve rule outcome for %s", tx_hash)
+        return {}
 
 
 def _retractable_fields(db, tx_hash: str, block_hash: str) -> dict:
@@ -122,6 +164,7 @@ def execute(raw_command: str, container):
                 "confirmations": max(1, confirmations),
             }
             data.update(_retractable_fields(db, tx_hash, loc["block_hash"]))
+            data.update(_rule_outcome_fields(db, tx_hash, loc["block_hash"]))
             return api_response.success_response("gettxstatus", data)
 
         # 3. Dropped without being mined?

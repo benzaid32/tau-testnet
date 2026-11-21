@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import logging
 import os
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
@@ -81,6 +82,51 @@ def tx_receipt_key(tx: Dict[str, Any], index: int) -> str:
     """The key of a transaction in its receipt, the ApplyBlockResult id lists
     and the owner of a local error."""
     return tx.get("tx_id") or str(index)
+
+
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
+
+
+def _shared_rule_outcome(rule_text: str, receipt: dict) -> dict:
+    """Normalize the engine's revision receipt into the public outcome shape.
+
+    `accepted` is the engine's ``o0`` verdict: the revision branch was taken.
+    `revision_taken` says the specification actually moved, which is what a
+    wallet needs to prove a rule is now in force; an already-implied rule is
+    accepted but takes no revision. `spec_revision` is the counter after it.
+    """
+    before = receipt.get("spec_revision_before")
+    after = receipt.get("spec_revision_after")
+    if before is None:
+        before = receipt.get("spec_revision")
+    if after is None:
+        after = receipt.get("spec_revision")
+    accepted = receipt.get("accepted")
+    if accepted is None:
+        accepted = str(receipt.get("outcome") or "").startswith("ACCEPTED")
+    changed = receipt.get("changed")
+    if changed is None:
+        changed = before != after
+    return {
+        "path": "shared",
+        "outcome": receipt.get("outcome") or "UNKNOWN",
+        "accepted": bool(accepted),
+        "changed": bool(changed),
+        "revision_taken": bool(changed),
+        "spec_revision_before": before,
+        "spec_revision_after": after,
+        "spec_revision": after,
+        "rule_sha256": _sha256_text(rule_text),
+        "outputs": receipt.get("outputs"),
+    }
+
+
+def _clause_registry_root(offers) -> Optional[str]:
+    try:
+        return offers.accepted_clauses.root().hex()
+    except Exception:
+        return None
 
 # Branches that mutate the lifecycle manager in place. They write only to the
 # fork of the tx, which both apply paths drop on a rejection. A tx that is
@@ -168,7 +214,7 @@ def _application_rule_landed(rule_text: str) -> bool:
     return unit in app or raw in app
 
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
 
 @dataclass
@@ -199,6 +245,11 @@ class ApplyBlockResult:
     invalid_tx_ids: List[str]
     governance_changes: Dict[str, Any]
     mempool_hints: Dict[str, Any]
+    #: The engine's own verdict for every transaction that took a rule step,
+    #: keyed by the block's tx id (the hash tx_index and gettxstatus resolve).
+    #: Captured at apply, never inferred later from the accumulated spec or the
+    #: logs.
+    rule_outcomes: Dict[str, Dict[str, Any]] = field(default_factory=dict)
 
 
 class ConsensusEngine(ABC):
@@ -1142,6 +1193,21 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
             }
         )
         
+        # Persist under the block's tx ids, which are the hashes tx_index and
+        # gettxstatus resolve. A receipt key may instead be a caller-supplied
+        # `tx_id`; using it here would record an outcome no status query can
+        # find once the block is stored.
+        block_tx_ids = getattr(block, "tx_ids", None) or ()
+        rule_outcomes = {}
+        for index, tx in enumerate(block.transactions):
+            receipt_key = _receipt_lookup_key(tx, index)
+            outcome = (exec_result.receipts.get(receipt_key) or {}).get("rule_outcome")
+            if not isinstance(outcome, dict):
+                continue
+            key = (block_tx_ids[index]
+                   if index < len(block_tx_ids) else receipt_key)
+            rule_outcomes[key] = outcome
+
         return ApplyBlockResult(
             next_snapshot=next_snapshot,
             outcomes=outcomes,
@@ -1153,7 +1219,8 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                 "released_retractables": released_retractables,
                 "retractable_events": retractable_events,
             },
-            mempool_hints={"safe_to_drop": accepted_ids + skipped_ids}
+            mempool_hints={"safe_to_drop": accepted_ids + skipped_ids},
+            rule_outcomes=rule_outcomes,
         )
 
     @staticmethod
@@ -1722,6 +1789,16 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                 def _did_not_land(log_msg, reason="rule_not_applied"):
                     nonlocal accepted_in_block, hard_reject, execution_success
                     tx_receipt["logs"].append(log_msg)
+                    tx_receipt["rule_outcome"] = {
+                        "path": "clause",
+                        "outcome": "CLAUSE_REJECTED",
+                        "action": "rejected",
+                        "accepted": False,
+                        "changed": False,
+                        "revision_taken": False,
+                        "spec_revision": None,
+                        "detail": log_msg,
+                    }
                     accepted_in_block = False
                     hard_reject = True
                     execution_success = False
@@ -1809,10 +1886,35 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                     tx_receipt["logs"].append(
                         "Policy change failed %d open approval request(s)" % len(doomed))
 
+                prior_body = offers.accepted_clauses.get(key)
+                before_root = _clause_registry_root(offers)
                 if revoking:
                     offers.accepted_clauses.pop(key, None)
+                    action = "revoked"
+                    outcome_name = "CLAUSE_REVOKED"
                 else:
                     offers.accepted_clauses[key] = body
+                    action = "replaced" if registered else "registered"
+                    outcome_name = "CLAUSE_REPLACED" if registered else "CLAUSE_REGISTERED"
+                after_root = _clause_registry_root(offers)
+
+                stored_body = prior_body if revoking else body
+                tx_receipt["rule_outcome"] = {
+                    "path": "clause",
+                    "outcome": outcome_name,
+                    "action": action,
+                    "accepted": True,
+                    "changed": before_root != after_root,
+                    "revision_taken": False,
+                    "spec_revision": None,
+                    "acceptor": sender_n,
+                    "target_stream": stream,
+                    "clause_sha256": (_sha256_text(stored_body)
+                                      if stored_body is not None else None),
+                    "clause_body": stored_body,
+                    "registry_root_before": before_root,
+                    "registry_root_after": after_root,
+                }
 
                 tx_receipt["logs"].append(
                     "o5 clause %s for %s"
@@ -2264,12 +2366,41 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                                 f"Offer accept ignored (rule-change guard blocks: {guard_detail})"
                             )
                         else:
+                            prior_clauses = dict(offers.accepted_clauses)
+                            before_root = _clause_registry_root(offers)
                             target_stream = offers.submit_decision(decision)
                             if target_stream is None:
                                 tx_receipt["logs"].append(
                                     "Offer resolved: " + decision.offer_id_hex
                                 )
                             else:
+                                prior_body = prior_clauses.get(
+                                    (decision.actor_pubkey, int(target_stream))
+                                )
+                                stored_body = offers.accepted_clauses.get(
+                                    (decision.actor_pubkey, int(target_stream))
+                                )
+                                after_root = _clause_registry_root(offers)
+                                action = ("replaced" if prior_body is not None
+                                          else "registered")
+                                tx_receipt["rule_outcome"] = {
+                                    "path": "clause",
+                                    "outcome": ("CLAUSE_REPLACED" if prior_body is not None
+                                                else "CLAUSE_REGISTERED"),
+                                    "action": action,
+                                    "accepted": True,
+                                    "changed": before_root != after_root,
+                                    "revision_taken": False,
+                                    "spec_revision": None,
+                                    "acceptor": decision.actor_pubkey,
+                                    "target_stream": int(target_stream),
+                                    "clause_sha256": (_sha256_text(stored_body)
+                                                      if stored_body is not None else None),
+                                    "clause_body": stored_body,
+                                    "registry_root_before": before_root,
+                                    "registry_root_after": after_root,
+                                    "via": "rule_offer_accept",
+                                }
                                 if target_stream == tau_defs.USER_POLICY_STREAM_INDEX:
                                     # A request snapshots its approvers but
                                     # re-evaluates the CURRENT clause, so a
@@ -2856,6 +2987,9 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                                 receipt = _session.last_receipt()
                                 if receipt is not None:
                                     tau_failed = not receipt.get("accepted", False)
+                                    tx_receipt["rule_outcome"] = _shared_rule_outcome(
+                                        rule_text, receipt
+                                    )
                                     tx_receipt["logs"].append(
                                         f"Tau(rule) outcome: {receipt.get('outcome')}"
                                     )

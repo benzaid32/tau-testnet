@@ -147,12 +147,18 @@ class PreparedBlockCommit:
     canonical: MappingProxyType = field(default_factory=lambda: MappingProxyType({}))
     lifecycle: object = None
     native_build_id: str | None = None
+    #: Rule-step verdicts from the apply that produced this artifact. Part of the
+    #: artifact so ingestion can persist the proposer's own outcome instead of
+    #: re-running the block to recover it.
+    rule_outcomes: MappingProxyType = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
     # --- construction ---------------------------------------------------------
 
     @classmethod
     def freeze(cls, proposal, *, execution_id, next_snapshot, parent_tip_id=None,
-               journal_base_head=None, store=None):
+               journal_base_head=None, store=None, rule_outcomes=None):
         """Take ONE reading of the proposal and never take another.
 
         Refuses a proposal that is not in a committable condition rather than
@@ -212,6 +218,7 @@ class PreparedBlockCommit:
             canonical=MappingProxyType(dict(proposal.state)),
             lifecycle=proposal.lifecycle,
             native_build_id=tau_reconstruction.native_build_id(),
+            rule_outcomes=MappingProxyType(dict(rule_outcomes or {})),
         )
 
     # --- the pre-commit gate --------------------------------------------------

@@ -41,7 +41,13 @@ node commands give a wallet the mempool view:
   are split, so prefer it over summing them yourself.
 - `gettxstatus <tx_hash>` — `queued` | `confirmed` | `expired` | `evicted` |
   `rejected` | `unknown`. `sendtx` returns the `tx_hash` on success, so a wallet
-  can poll status right after queuing.
+  can poll status right after queuing. A confirmed rule transaction also reports
+  `rule_outcome` (`revision_taken`, `spec_revision`, and the engine's verdict),
+  so a wallet can confirm a rule took effect without re-running the engine.
+- `getactiverules [account] [height]` — the engine's running specification and
+  clause registry at a canonical height, rebuilt read-only from the committed
+  journal. `running_spec.text` is the engine's own text, not the append-only
+  application-rules accumulation.
 
 ## Sending Transactions
 

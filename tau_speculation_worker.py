@@ -215,8 +215,11 @@ class _Session:
             named, step_asked, cap, reps = self._one_step({})
             filler.append({"asked": step_asked, "outputs": named})
             if named is None:
+                after = self.itp.spec_revision
                 return {
                     "ok": False, "outcome": INCOMPLETE, "candidate_id": candidate_id,
+                    "accepted": False, "changed": False,
+                    "spec_revision_before": before, "spec_revision_after": after,
                     "consumed": False, "asked": step_asked, "outputs": None,
                     "filler_steps": filler, "diagnostics": _diag(cap.text, *reps),
                     "report": _report_summary(*reps),
@@ -226,13 +229,14 @@ class _Session:
 
         named, asked, cap, reps = self._one_step({"i0": candidate})
         delivered = "i0" in asked
+        after = self.itp.spec_revision
         if not delivered:
             outcome = INCOMPLETE
         elif named is None:
             outcome = REJECTED_RULE
         elif named.get("o0") != "F":
             outcome = REJECTED_NOT_ROUTED
-        elif self.itp.spec_revision > before:
+        elif after > before:
             outcome = ACCEPTED_CHANGED
         else:
             outcome = ACCEPTED_NOOP
@@ -246,6 +250,10 @@ class _Session:
         return {
             "ok": outcome in (ACCEPTED_CHANGED, ACCEPTED_NOOP),
             "outcome": outcome,
+            "accepted": outcome in (ACCEPTED_CHANGED, ACCEPTED_NOOP),
+            "changed": outcome == ACCEPTED_CHANGED,
+            "spec_revision_before": before,
+            "spec_revision_after": after,
             "candidate_id": candidate_id,
             "consumed": delivered and named is not None and named.get("o0") == "F",
             "asked": asked,
@@ -265,6 +273,21 @@ class _Session:
                 "diagnostics": _diag(cap.text, *reps),
                 "report": _report_summary(*reps),
                 "capture_complete": cap.complete,
+                **self.observe()}
+
+    def current_spec(self) -> dict:
+        """The interpreter's own accumulated specification, verbatim.
+
+        Read-only: it advances no semantic state. The text is returned as the
+        engine holds it, not composed from the journal by the caller -- two
+        sources of "the running spec" is the failure this read exists to avoid.
+        """
+        if self.itp is None:
+            return {"ok": False, "phase": "session", "error": "session has no interpreter"}
+        with _Capture() as cap:
+            text = self.itp.current_spec()
+        return {"ok": True, "spec": str(text or ""),
+                "diagnostics": cap.text, "capture_complete": cap.complete,
                 **self.observe()}
 
 
@@ -305,6 +328,8 @@ def main(argv=None) -> int:
                     body = session.step(req.get("inputs") or {})
             elif op == "state":
                 body = {"ok": True, **session.observe()}
+            elif op == "spec":
+                body = session.current_spec()
             elif op == "close":
                 _write_frame(fd, {"ok": True, "request_id": rid, "closing": True})
                 return 0

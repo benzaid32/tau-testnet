@@ -388,6 +388,49 @@ def init_db():
                     PRIMARY KEY (acceptor_pubkey, target_stream)
                 );
             ''')
+            # What the rule step actually did, keyed to the block that confirmed
+            # it. Node-local and re-derived by replay, like tx_index: a reorged
+            # block's rows stay behind and are simply not the canonical block a
+            # status query resolves to. No SCHEMA_VERSION bump: additive table.
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS rule_outcomes_v1 (
+                    tx_hash             TEXT NOT NULL,
+                    block_hash          TEXT NOT NULL,
+                    tx_index            INTEGER NOT NULL,
+                    path                TEXT NOT NULL,
+                    outcome             TEXT NOT NULL,
+                    accepted            INTEGER NOT NULL DEFAULT 0,
+                    changed             INTEGER NOT NULL DEFAULT 0,
+                    revision_taken      INTEGER NOT NULL DEFAULT 0,
+                    spec_revision_before INTEGER,
+                    spec_revision_after  INTEGER,
+                    spec_revision        INTEGER,
+                    detail              TEXT NOT NULL DEFAULT '{}',
+                    PRIMARY KEY (tx_hash, block_hash)
+                );
+            ''')
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_rule_outcomes_block "
+                "ON rule_outcomes_v1(block_hash);"
+            )
+            # Clause changes in commit order, so a wallet can ask what its
+            # policy was at a height even after a later registration replaced it.
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS rule_clause_history_v1 (
+                    block_hash      TEXT NOT NULL,
+                    block_number    INTEGER NOT NULL,
+                    tx_hash         TEXT,
+                    acceptor_pubkey TEXT NOT NULL,
+                    target_stream   INTEGER NOT NULL,
+                    action          TEXT NOT NULL,
+                    clause_body     TEXT,
+                    PRIMARY KEY (block_hash, acceptor_pubkey, target_stream)
+                );
+            ''')
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_rule_clause_history_height "
+                "ON rule_clause_history_v1(block_number);"
+            )
             # Co-signature approval requests: parked transfers awaiting votes.
             # The book root (including which approvers have voted) is bound into
             # consensus_meta_hash, so this must be written in the same
@@ -784,6 +827,18 @@ def committed_journal_entries(limit=None):
         return _journal_rows(_db_conn.cursor(), limit=limit)
 
 
+def _journal_entry_from_row(row) -> dict:
+    return {
+        "seq": int(row[0]), "kind": row[1], "phase": row[2], "rule_text": row[3],
+        "inputs": json.loads(row[4] or "{}"), "target": row[5],
+        "accumulate": bool(row[6]),
+        "units": [tuple(u) for u in json.loads(row[7] or "[]")],
+        "outcome": row[8], "result_fingerprint": row[9],
+        "identity": json.loads(row[10]) if row[10] else None,
+        "prev": row[11], "link": row[12],
+    }
+
+
 def _journal_rows(cur, limit=None):
     """The committed journal, on a cursor the caller already holds the lock for."""
     sql = ('SELECT seq, kind, phase, rule_text, inputs, target, accumulate, '
@@ -792,19 +847,230 @@ def _journal_rows(cur, limit=None):
     if limit is not None:
         sql += f' LIMIT {int(limit)}'
     cur.execute(sql)
-    rows = cur.fetchall()
-    out = []
-    for r in rows:
-        out.append({
-            "seq": int(r[0]), "kind": r[1], "phase": r[2], "rule_text": r[3],
-            "inputs": json.loads(r[4] or "{}"), "target": r[5],
-            "accumulate": bool(r[6]),
-            "units": [tuple(u) for u in json.loads(r[7] or "[]")],
-            "outcome": r[8], "result_fingerprint": r[9],
-            "identity": json.loads(r[10]) if r[10] else None,
-            "prev": r[11], "link": r[12],
-        })
-    return out
+    return [_journal_entry_from_row(row) for row in cur.fetchall()]
+
+
+_COMMIT_KEYS = (
+    "execution_id", "tip", "parent", "journal_head", "allocator_digest",
+    "plan_id", "plan_json", "spec_revision", "time_point", "committed_at",
+)
+
+
+def _block_row(cur, block_hash: str):
+    if not block_hash:
+        return None
+    cur.execute(
+        'SELECT block_data FROM blocks WHERE block_hash = ? LIMIT 1',
+        (block_hash,),
+    )
+    row = cur.fetchone()
+    if not row:
+        return None
+    try:
+        return json.loads(row[0])
+    except json.JSONDecodeError:
+        return None
+
+
+def committed_journal_snapshot(block_number: int | None = None) -> dict:
+    """Canonical head, target block, latest commit and journal prefix, as one read.
+
+    The running-spec view must not mix a block from before a reorg with journal
+    rows from after it. Everything it needs is read under one lock, and the
+    latest commit is required to be an ancestor of the canonical head (or the
+    head itself) before any rows are returned. Raises ValueError on a missing or
+    non-canonical height; callers translate that into their own unavailable
+    answer.
+    """
+    global _db_conn
+    if _db_conn is None:
+        init_db()
+    with _db_lock:
+        cur = _db_conn.cursor()
+        cur.execute(
+            "SELECT value FROM chain_state WHERE key = 'canonical_head_hash'"
+        )
+        row = cur.fetchone()
+        head_hash = row[0] if row and row[0] else None
+        head = _block_row(cur, head_hash)
+        if head is None:
+            raise ValueError("the canonical head block is not available")
+        head_number = int(head["header"]["block_number"])
+        target = head_number if block_number is None else int(block_number)
+        if target < 0 or target > head_number:
+            raise ValueError(
+                f"height {target} is outside the canonical range 0..{head_number}"
+            )
+
+        block = head
+        seen = {head_hash}
+        while int(block["header"]["block_number"]) > target:
+            parent_hash = block["header"].get("previous_hash")
+            if not parent_hash or parent_hash in seen:
+                raise ValueError(
+                    f"canonical block #{target} is not available"
+                )
+            seen.add(parent_hash)
+            block = _block_row(cur, parent_hash)
+            if block is None:
+                raise ValueError(f"canonical block #{target} is not available")
+
+        cur.execute(
+            'SELECT execution_id, tip, parent, journal_head, allocator_digest, '
+            'plan_id, plan_json, spec_revision, time_point, committed_at '
+            'FROM block_commits_v1 ORDER BY committed_at DESC, rowid DESC LIMIT 1'
+        )
+        commit_row = cur.fetchone()
+        latest = dict(zip(_COMMIT_KEYS, commit_row)) if commit_row else None
+        latest_height = None
+        if latest is not None:
+            tip = _block_row(cur, latest.get("tip") or "")
+            if tip is None:
+                raise ValueError("the committed journal tip block is not available")
+            latest_height = int(tip["header"]["block_number"])
+            if latest_height > head_number:
+                raise ValueError(
+                    "the committed journal tip is not on the canonical chain"
+                )
+            walk = head
+            while int(walk["header"]["block_number"]) > latest_height:
+                walk = _block_row(cur, walk["header"].get("previous_hash"))
+                if walk is None:
+                    raise ValueError(
+                        "the committed journal tip is not on the canonical chain"
+                    )
+            if (walk.get("block_hash") or walk.get("hash")) != latest.get("tip"):
+                raise ValueError(
+                    "the committed journal tip is not on the canonical chain"
+                )
+
+        cur.execute(
+            'SELECT j.seq, j.kind, j.phase, j.rule_text, j.inputs, j.target, '
+            'j.accumulate, j.units, j.outcome, j.result_fp, j.identity, '
+            'j.prev, j.link FROM tau_journal_v1 j '
+            'INNER JOIN blocks b ON b.block_hash = j.tip '
+            'WHERE b.block_number <= ? '
+            'ORDER BY j.seq',
+            (target,),
+        )
+        entries = [_journal_entry_from_row(row) for row in cur.fetchall()]
+        cur.execute(
+            'SELECT MIN(b.block_number) FROM tau_journal_v1 j '
+            'INNER JOIN blocks b ON b.block_hash = j.tip'
+        )
+        first_row = cur.fetchone()
+        first_journal_height = first_row[0] if first_row else None
+
+    return {
+        "head": head,
+        "head_hash": head.get("block_hash") or head.get("hash"),
+        "target_block": block,
+        "entries": entries,
+        "latest_commit": latest,
+        "latest_height": latest_height,
+        "first_journal_height": first_journal_height,
+    }
+
+
+def get_rule_outcome(tx_hash: str, block_hash: str) -> Optional[Dict]:
+    """The rule-step outcome recorded for one confirmed transaction, if any."""
+    global _db_conn
+    if _db_conn is None:
+        init_db()
+    with _db_lock:
+        cur = _db_conn.cursor()
+        cur.execute(
+            'SELECT path, outcome, accepted, changed, revision_taken, '
+            'spec_revision_before, spec_revision_after, spec_revision, detail '
+            'FROM rule_outcomes_v1 WHERE tx_hash = ? AND block_hash = ?',
+            (tx_hash, block_hash),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    try:
+        detail = json.loads(row[8] or "{}")
+    except Exception:
+        detail = {}
+    if not isinstance(detail, dict):
+        detail = {}
+    detail.update({
+        "path": row[0], "outcome": row[1],
+        "accepted": bool(row[2]), "changed": bool(row[3]),
+        "revision_taken": bool(row[4]),
+        "spec_revision_before": row[5],
+        "spec_revision_after": row[6],
+        "spec_revision": row[7],
+    })
+    return detail
+
+
+def canonical_block_hashes_through(block_number: int,
+                                   head_hash: str | None = None) -> set[str]:
+    """Hashes on the canonical path from genesis through `block_number`.
+
+    A reorged-out block's clause history rows stay in the table, so a historical
+    view filters them out by hash instead of trusting height alone. Walks the
+    canonical parent links under one lock; an expensive read is acceptable here
+    because the command is rate-limited and the answer is read-only.
+    """
+    global _db_conn
+    if _db_conn is None:
+        init_db()
+    with _db_lock:
+        cur = _db_conn.cursor()
+        if not head_hash:
+            cur.execute(
+                "SELECT value FROM chain_state WHERE key = 'canonical_head_hash'"
+            )
+            row = cur.fetchone()
+            head_hash = row[0] if row and row[0] else None
+        block = _block_row(cur, head_hash)
+        if block is None:
+            raise ValueError("the canonical head block is not available")
+        out = set()
+        seen = set()
+        reached_genesis = False
+        while block is not None:
+            block_hash = block.get("block_hash") or block.get("hash")
+            if not block_hash or block_hash in seen:
+                raise ValueError("the canonical chain has a broken parent link")
+            seen.add(block_hash)
+            number = int(block["header"]["block_number"])
+            if number <= block_number:
+                out.add(block_hash)
+            if number == 0:
+                reached_genesis = True
+                break
+            parent = block["header"].get("previous_hash")
+            block = _block_row(cur, parent)
+        if not reached_genesis:
+            raise ValueError("the canonical chain does not reach genesis")
+        return out
+
+
+def load_rule_clause_history_through(block_number: int) -> List[Dict]:
+    """Clause actions in commit order up to and including `block_number`."""
+    global _db_conn
+    if _db_conn is None:
+        init_db()
+    with _db_lock:
+        cur = _db_conn.cursor()
+        cur.execute(
+            'SELECT block_hash, block_number, tx_hash, acceptor_pubkey, '
+            'target_stream, action, clause_body FROM rule_clause_history_v1 '
+            'WHERE block_number <= ? ORDER BY block_number, rowid',
+            (int(block_number),),
+        )
+        rows = cur.fetchall()
+    return [
+        {
+            "block_hash": r[0], "block_number": int(r[1]), "tx_hash": r[2],
+            "acceptor_pubkey": r[3], "target_stream": int(r[4]),
+            "action": r[5], "clause_body": r[6],
+        }
+        for r in rows
+    ]
 
 
 def committed_anchor(rows: bool = True) -> dict:
@@ -925,7 +1191,7 @@ def commit_prepared_block(*, execution_id, tip, parent, journal_entries,
                           journal_head, allocator_digest, plan_id,
                           spec_revision=None, time_point=None,
                           canonical=None, block=None, plan_json=None,
-                          timestamp=None) -> dict:
+                          rule_outcomes=None, timestamp=None) -> dict:
     """The irreversible step, as ONE transaction.
 
     Canonical snapshot, journal delta, exact-id allocator delta, commit record
@@ -1002,7 +1268,7 @@ def commit_prepared_block(*, execution_id, tip, parent, journal_entries,
                 _publish_shrink_rows(cur, dict(allocation_delta), expected_epoch)
 
             if block is not None:
-                _write_block_rows(cur, block)
+                _write_block_rows(cur, block, rule_outcomes=rule_outcomes)
 
             if canonical:
                 _write_canonical_state_rows(**canonical)
@@ -1023,7 +1289,7 @@ def commit_prepared_block(*, execution_id, tip, parent, journal_entries,
             "journal_head": journal_head, "allocator_digest": allocator_digest}
 
 
-def commit_block_and_canonical_state(block, canonical: dict) -> None:
+def commit_block_and_canonical_state(block, canonical: dict, rule_outcomes=None) -> None:
     """Persist a block and its canonical snapshot in ONE transaction.
 
     The same composition `commit_prepared_block` uses for its block row and
@@ -1037,7 +1303,8 @@ def commit_block_and_canonical_state(block, canonical: dict) -> None:
         init_db()
     with _db_lock:
         with _db_conn:
-            _write_block_rows(_db_conn.cursor(), block)
+            _write_block_rows(_db_conn.cursor(), block,
+                              rule_outcomes=rule_outcomes)
             _write_canonical_state_rows(**canonical)
         _confirm_rule_clauses(canonical)
 
@@ -2033,8 +2300,81 @@ def clear_mempool():
         _db_conn.commit()
         logger.info("Mempool cleared.")
 
-def _write_block_rows(cur, new_block) -> None:
-    """The block row and its tx index, WITHOUT a transaction of its own.
+def _write_rule_outcomes(cur, new_block, rule_outcomes) -> None:
+    """Persist the rule-step verdicts for the transactions this block contains.
+
+    Same transaction as the block row. `rule_outcomes` is keyed by the block's
+    own tx ids; a legacy positional key is accepted as a fallback. Only keys the
+    block actually lists are written, so a transaction the miner dropped cannot
+    surface as confirmed.
+    """
+    if rule_outcomes is None:
+        return
+    # If the parent registry is empty, its history starts at genesis and can be
+    # replayed exactly. If it already holds clauses, this feature began after
+    # them: a historical query is partial and says so instead of presenting the
+    # clauses it can see as the whole registry.
+    parent_has_clauses = cur.execute(
+        "SELECT 1 FROM rule_clauses_v1 LIMIT 1"
+    ).fetchone() is not None
+    start = (int(new_block.header.block_number) if parent_has_clauses else 0)
+    cur.execute(
+        "INSERT OR IGNORE INTO chain_state (key, value) "
+        "VALUES ('rule_clause_history_start', ?)",
+        (str(start),),
+    )
+    if not rule_outcomes:
+        return
+    tx_hashes = getattr(new_block, "tx_ids", None) or [
+        block_module.compute_tx_hash(tx)
+        for tx in (getattr(new_block, "transactions", None) or [])
+    ]
+    for index, tx_hash in enumerate(tx_hashes):
+        outcome = rule_outcomes.get(tx_hash)
+        if outcome is None:
+            outcome = rule_outcomes.get(str(index))
+        if not isinstance(outcome, dict):
+            continue
+        detail = dict(outcome)
+        path = str(detail.get("path") or "shared")
+        body = detail.pop("clause_body", None)
+        action = detail.get("action")
+        cur.execute(
+            'INSERT OR REPLACE INTO rule_outcomes_v1 '
+            '(tx_hash, block_hash, tx_index, path, outcome, accepted, changed, '
+            ' revision_taken, spec_revision_before, spec_revision_after, '
+            ' spec_revision, detail) '
+            'VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+            (
+                tx_hash, new_block.block_hash, index, path,
+                str(detail.get("outcome") or "UNKNOWN"),
+                1 if detail.get("accepted") else 0,
+                1 if detail.get("changed") else 0,
+                1 if detail.get("revision_taken") else 0,
+                detail.get("spec_revision_before"),
+                detail.get("spec_revision_after"),
+                detail.get("spec_revision"),
+                json.dumps(detail, sort_keys=True, default=str),
+            ),
+        )
+        acceptor = detail.get("acceptor")
+        stream = detail.get("target_stream")
+        if path == "clause" and action in ("registered", "replaced", "revoked") \
+                and acceptor is not None and stream is not None:
+            cur.execute(
+                'INSERT OR REPLACE INTO rule_clause_history_v1 '
+                '(block_hash, block_number, tx_hash, acceptor_pubkey, '
+                ' target_stream, action, clause_body) '
+                'VALUES (?,?,?,?,?,?,?)',
+                (
+                    new_block.block_hash, new_block.header.block_number, tx_hash,
+                    str(acceptor), int(stream), str(action), body,
+                ),
+            )
+
+
+def _write_block_rows(cur, new_block, rule_outcomes=None) -> None:
+    """The block row, its tx index and its rule outcomes, WITHOUT a transaction.
 
     Callers own the transaction. `add_block` gives it one;
     `commit_block_and_canonical_state` puts these rows in the same transaction
@@ -2066,6 +2406,7 @@ def _write_block_rows(cur, new_block) -> None:
             'INSERT OR IGNORE INTO tx_index (tx_hash, block_hash, block_number) VALUES (?, ?, ?)',
             (th, new_block.block_hash, new_block.header.block_number),
         )
+    _write_rule_outcomes(cur, new_block, rule_outcomes)
 
 
 def add_block(new_block: block_module.Block):
