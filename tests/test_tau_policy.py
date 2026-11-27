@@ -82,6 +82,7 @@ FAKE = textwrap.dedent('''
                         out["o5"] = ("#x000000" if "BLOCKHEX" in text else
                                      "0" if "BLOCK" in text else
                                      None if "ABSENT" in text else "1")
+                        out["outputs"] = {"o5": out["o5"], "o30": "5"}
         elif op == "stats":
             out.update(builds=len(built), steps=steps, rss_bytes=0)
         elif op == "close":
@@ -172,6 +173,11 @@ def test_verdict_blocked_allowed_and_absent(make):
     absent = ev.verdict("ABSENT", {})
     assert not absent.blocked and absent.o5 is None
     assert not ev.verdict("PASS", {}).built
+
+
+def test_outputs_returns_the_whole_map(make):
+    ev = make()
+    assert ev.outputs("PASS", {}) == {"o5": "1", "o30": "5"}
 
 
 def test_step_failure_is_not_a_build_error(make):

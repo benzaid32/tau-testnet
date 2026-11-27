@@ -10,6 +10,8 @@ The grant walkthrough is the design's 5,000 case:
     draw 500, 500, 200
     final due run refunds 3,800 and closes.
 """
+import json
+
 import pytest
 
 from consensus.payment_rules import (
@@ -569,6 +571,31 @@ def test_snapshot_preserves_holds_and_root():
     manager.restore(snapshot)
     assert manager.root() == root
     assert held(manager) == 500
+
+
+def test_payload_round_trip_restores_root_holds_and_clause():
+    manager = PaymentRuleLifecycleManager()
+    install(manager, make_config(), CREDIT_HOLD, eval_hold)
+    credit(manager, eval_hold, 500)
+    payload = json.loads(json.dumps(manager.snapshot_payload()))
+    restored = PaymentRuleLifecycleManager()
+    restored.restore_payload(payload)
+    assert restored.root() == manager.root()
+    rule = restored.get(OWNER)
+    assert rule.clause == manager.get(OWNER).clause
+    assert rule.holds == manager.get(OWNER).holds
+    assert rule.installed_at == INSTALL
+    assert held(restored) == 500
+
+
+def test_payload_rejects_a_wrong_clause_hash():
+    manager = PaymentRuleLifecycleManager()
+    install(manager, make_config(), CREDIT_HOLD, eval_hold)
+    payload = manager.snapshot_payload()
+    payload[0]["rule_hash"] = "00" * 32
+    with pytest.raises(PaymentRuleError) as err:
+        PaymentRuleLifecycleManager().restore_payload(payload)
+    assert err.value.reason == "state_invalid"
 
 
 def test_root_is_deterministic_and_empty_when_no_rules():

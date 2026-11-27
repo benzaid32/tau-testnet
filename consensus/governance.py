@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from consensus.rule_fragment import MAX_WIDTH
 from consensus.serialization import compute_update_id
 from consensus.rule_offers import RuleOfferLifecycleManager
+from consensus.payment_rules import PaymentRuleLifecycleManager
 from consensus.retractable import RetractableBook
 
 logger = logging.getLogger(__name__)
@@ -246,6 +247,7 @@ def build_mechanism_metadata(
     fee_beneficiary: str = DEFAULT_FEE_BENEFICIARY,
     rule_offers_root: str = "",
     rule_clauses_root: str = "",
+    payment_rules_root: str = "",
     max_rule_txs_per_block: int = DEFAULT_MAX_RULE_TXS_PER_BLOCK,
     approval_requests_root: str = "",
     approval_slots_active: bool = False,
@@ -281,6 +283,10 @@ def build_mechanism_metadata(
     if rule_offers_root:
         mech["rule_offers_root"] = rule_offers_root
         mech["rule_clauses_root"] = rule_clauses_root
+    # Payment rules: same non-default gate. A chain that never installs a rule
+    # keeps the exact hash it had before this field existed.
+    if payment_rules_root:
+        mech["payment_rules_root"] = payment_rules_root
     if max_rule_txs_per_block != DEFAULT_MAX_RULE_TXS_PER_BLOCK:
         mech["max_rule_txs_per_block"] = max_rule_txs_per_block
     # Co-signature approvals: same non-default gate, same reasoning. The flag is
@@ -504,6 +510,10 @@ class ConsensusLifecycleManager:
         # would have to be threaded through all of them, and a missed one is a
         # silent fork.
         self.rule_offers = RuleOfferLifecycleManager()
+        # One payment rule per account. A FIELD for the same reason as
+        # rule_offers: consensus_meta_hash() must see it, and a sibling object
+        # would have to be threaded through every state-hash call site.
+        self.payment_rules = PaymentRuleLifecycleManager()
         # Caps rule-bearing transactions per block, bounding how many
         # interpreter rebuilds a validator must pay to verify one block.
         # Governance-patchable; bound into the meta hash only when non-default.
@@ -603,6 +613,9 @@ class ConsensusLifecycleManager:
             self.effective_fee_beneficiary(),
             rule_offers_root=("" if empty_book else self.rule_offers.offers_root().hex()),
             rule_clauses_root=("" if empty_book else self.rule_offers.clauses_root().hex()),
+            payment_rules_root=(
+                "" if self.payment_rules.is_empty() else self.payment_rules.root()
+            ),
             max_rule_txs_per_block=self.max_rule_txs_per_block,
             approval_requests_root=(
                 "" if self.approval_requests.is_empty()

@@ -30,7 +30,7 @@ import json
 import re
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from blake3 import blake3
 
@@ -1047,6 +1047,34 @@ class PaymentRuleLifecycleManager:
         self.rules = {owner: copy.deepcopy(rule) for owner, rule in snapshot.items()}
         self._root_cache = None
 
+    def snapshot_payload(self) -> List[Dict[str, Any]]:
+        """JSON-ready rows for the canonical database.
+
+        The state root uses _rule_payload without the clause text: the hash
+        binds it. The database needs the text itself, so each row carries it.
+        """
+        return [
+            {**_rule_payload(self.rules[owner]), "clause": self.rules[owner].clause}
+            for owner in sorted(self.rules)
+        ]
+
+    def restore_payload(self, rows: Optional[Iterable[Mapping[str, Any]]]) -> None:
+        """Rebuild the rule book from the canonical database rows.
+
+        A malformed row is a state error, not a skipped row: a node that
+        silently drops a rule would compute a different state root than a
+        peer replaying the chain.
+        """
+        restored: Dict[str, PaymentRule] = {}
+        for raw in rows or []:
+            rule = _rule_from_payload(raw)
+            owner = rule.config.owner
+            if owner in restored:
+                raise PaymentRuleError("state_invalid", "duplicate stored payment rule")
+            restored[owner] = rule
+        self.rules = restored
+        self._root_cache = None
+
     # -- helpers -----------------------------------------------------------
 
     @staticmethod
@@ -1206,3 +1234,75 @@ def _rule_payload(rule: PaymentRule) -> Dict[str, Any]:
         "installed_at": rule.installed_at,
         "updated_at": rule.updated_at,
     }
+
+
+def _rule_from_payload(raw: Mapping[str, Any]) -> PaymentRule:
+    """The inverse of snapshot_payload. Used only for canonical state load.
+
+    Every field is checked. A bad row raises instead of being skipped, so a
+    restart cannot quietly change the state root.
+    """
+    try:
+        raw_config = raw["config"]
+        config = PaymentConfig(
+            owner=str(raw_config["owner"]),
+            parties=tuple(str(part) for part in raw_config["parties"]),
+            open_slots=int(raw_config["open_slots"]),
+            triggers=int(raw_config["triggers"]),
+            period_kind=str(raw_config["period_kind"]),
+            period_seconds=int(raw_config.get("period_seconds", 0) or 0),
+            first_due_at=int(raw_config["first_due_at"]),
+            hard_end=int(raw_config["hard_end"]),
+            refund_slot=int(raw_config["refund_slot"]),
+            max_per_run=int(raw_config["max_per_run"]),
+            max_total=int(raw_config["max_total"]),
+            max_occurrences=int(raw_config["max_occurrences"]),
+            max_fee_per_run=int(raw_config["max_fee_per_run"]),
+            o5_exempt=int(raw_config.get("o5_exempt", 0) or 0),
+        )
+        installed_at = _require_int(raw["installed_at"], "installed_at")
+        config = _normalize_config(config, now=installed_at, installed_at=installed_at)
+        clause = str(raw.get("clause", ""))
+        _validate_clause(clause, config)
+        rule_hash = str(raw["rule_hash"])
+        if _clause_hash(clause) != rule_hash:
+            raise PaymentRuleError(
+                "state_invalid", "the stored clause hash does not match the clause"
+            )
+        memory = tuple(
+            _require_int(value, "memory", maximum=MAX_AMOUNT)
+            for value in raw["memory"]
+        )
+        if len(memory) != MAX_MEMORY:
+            raise PaymentRuleError("state_invalid", "memory must have four slots")
+        holds = []
+        for lot in raw.get("holds", []):
+            holds.append(HoldLot(
+                amount=_require_int(lot["amount"], "hold amount", minimum=1),
+                release_at=_require_int(lot["release_at"], "hold release_at"),
+                created_at=_require_int(lot["created_at"], "hold created_at"),
+                created_height=_require_int(lot["created_height"], "hold created_height"),
+            ))
+        if len(holds) > MAX_HOLDS:
+            raise PaymentRuleError("state_invalid", "too many stored holds")
+        return PaymentRule(
+            config=config,
+            version=_require_int(raw["version"], "version", minimum=1),
+            clause=clause,
+            rule_hash=rule_hash,
+            next_due=_require_int(raw["next_due"], "next_due"),
+            period_index=_require_int(raw["period_index"], "period_index"),
+            paid_this_period=_require_int(raw["paid_this_period"], "paid_this_period"),
+            paid_total=_require_int(raw["paid_total"], "paid_total"),
+            occurrences=_require_int(raw["occurrences"], "occurrences",
+                                     maximum=MAX_OCCURRENCES),
+            memory=memory,
+            holds=holds,
+            closed=bool(raw.get("closed", False)),
+            installed_at=installed_at,
+            updated_at=_require_int(raw.get("updated_at", installed_at), "updated_at"),
+        )
+    except PaymentRuleError:
+        raise
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PaymentRuleError("state_invalid", f"bad stored payment rule: {exc}") from exc

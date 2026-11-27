@@ -388,6 +388,15 @@ def init_db():
                     PRIMARY KEY (acceptor_pubkey, target_stream)
                 );
             ''')
+            # Payment rules: the rule text, config, counters, holds and next
+            # due. The rule root joins consensus_meta_hash only when a rule
+            # exists, so a chain that never uses payments keeps its old hash.
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS payment_rules_v1 (
+                    owner_pubkey TEXT PRIMARY KEY,
+                    payload      TEXT NOT NULL
+                );
+            ''')
             # Co-signature approval requests: parked transfers awaiting votes.
             # The book root (including which approvers have voted) is bound into
             # consensus_meta_hash, so this must be written in the same
@@ -2243,7 +2252,7 @@ def set_chain_state_value(key: str, value: str) -> None:
             )
 
 
-def save_canonical_state_atomically(head_hash: str, head_num: int, balances: Dict[str, int], sequences: Dict[str, int], application_rules: str, consensus_rules: str, active_consensus_id: str, pending_updates: List[Dict], votes: List[Dict], scheduled: List[tuple[int, str]], archival: List[str], active_validators: List[str] | None = None, quorum_policy: str | None = None, eligibility_mode: str | None = None, fee_beneficiary: str | None = None, last_transfer_ts: Dict[str, int] | None = None, rule_offers: List[Dict] | None = None, rule_clauses: List[Dict] | None = None, max_rule_txs_per_block: int | None = None, approval_requests: List[Dict] | None = None, approval_slots_active: bool | None = None, retractable_transfers: Dict | None = None, rule_change_requests: List[Dict] | None = None, shared_rule_budget: Dict | None = None):
+def save_canonical_state_atomically(head_hash: str, head_num: int, balances: Dict[str, int], sequences: Dict[str, int], application_rules: str, consensus_rules: str, active_consensus_id: str, pending_updates: List[Dict], votes: List[Dict], scheduled: List[tuple[int, str]], archival: List[str], active_validators: List[str] | None = None, quorum_policy: str | None = None, eligibility_mode: str | None = None, fee_beneficiary: str | None = None, last_transfer_ts: Dict[str, int] | None = None, rule_offers: List[Dict] | None = None, rule_clauses: List[Dict] | None = None, max_rule_txs_per_block: int | None = None, approval_requests: List[Dict] | None = None, approval_slots_active: bool | None = None, retractable_transfers: Dict | None = None, rule_change_requests: List[Dict] | None = None, shared_rule_budget: Dict | None = None, payment_rules: List[Dict] | None = None):
     """
     Saves the chain state to the database atomically with Full Replace semantics for accounts, and new v2 update tracking.
 
@@ -2283,6 +2292,7 @@ def save_canonical_state_atomically(head_hash: str, head_num: int, balances: Dic
                 retractable_transfers=retractable_transfers,
                 rule_change_requests=rule_change_requests,
                 shared_rule_budget=shared_rule_budget,
+                payment_rules=payment_rules,
             )
         _confirm_rule_clauses({'rule_clauses': rule_clauses})
 
@@ -2347,7 +2357,21 @@ def _confirm_rule_clauses(canonical) -> None:
         plan.confirm()
 
 
-def _write_canonical_state_rows(head_hash: str, head_num: int, balances: Dict[str, int], sequences: Dict[str, int], application_rules: str, consensus_rules: str, active_consensus_id: str, pending_updates: List[Dict], votes: List[Dict], scheduled: List[tuple[int, str]], archival: List[str], active_validators: List[str] | None = None, quorum_policy: str | None = None, eligibility_mode: str | None = None, fee_beneficiary: str | None = None, last_transfer_ts: Dict[str, int] | None = None, rule_offers: List[Dict] | None = None, rule_clauses: List[Dict] | None = None, max_rule_txs_per_block: int | None = None, approval_requests: List[Dict] | None = None, approval_slots_active: bool | None = None, retractable_transfers: Dict | None = None, rule_change_requests: List[Dict] | None = None, shared_rule_budget: Dict | None = None):
+def _write_payment_rules(payment_rules: List[Dict]) -> None:
+    """Full replace of the payment rule book inside the caller's transaction."""
+    _db_conn.execute('DELETE FROM payment_rules_v1')
+    for rule in payment_rules:
+        owner = str(rule.get('owner') or (rule.get('config') or {}).get('owner') or '')
+        if not owner:
+            raise ValueError('payment rule payload has no owner')
+        _db_conn.execute(
+            'INSERT OR REPLACE INTO payment_rules_v1 (owner_pubkey, payload) '
+            'VALUES (?, ?)',
+            (owner, json.dumps(rule, sort_keys=True, separators=(',', ':'))),
+        )
+
+
+def _write_canonical_state_rows(head_hash: str, head_num: int, balances: Dict[str, int], sequences: Dict[str, int], application_rules: str, consensus_rules: str, active_consensus_id: str, pending_updates: List[Dict], votes: List[Dict], scheduled: List[tuple[int, str]], archival: List[str], active_validators: List[str] | None = None, quorum_policy: str | None = None, eligibility_mode: str | None = None, fee_beneficiary: str | None = None, last_transfer_ts: Dict[str, int] | None = None, rule_offers: List[Dict] | None = None, rule_clauses: List[Dict] | None = None, max_rule_txs_per_block: int | None = None, approval_requests: List[Dict] | None = None, approval_slots_active: bool | None = None, retractable_transfers: Dict | None = None, rule_change_requests: List[Dict] | None = None, shared_rule_budget: Dict | None = None, payment_rules: List[Dict] | None = None):
     """The row writes, WITHOUT a transaction of its own.
 
     Callers own the transaction. `save_canonical_state_atomically` gives it
@@ -2490,6 +2514,9 @@ def _write_canonical_state_rows(head_hash: str, head_num: int, balances: Dict[st
 
     if rule_clauses is not None:
         _write_rule_clauses(rule_clauses)
+
+    if payment_rules is not None:
+        _write_payment_rules(payment_rules)
 
     # Approval requests, same full-replace semantics and same
     # transaction as accounts, for the same reason: the request book root
@@ -2811,6 +2838,22 @@ def load_rule_offers() -> List[Dict]:
             }
             for row in cur.fetchall()
         ]
+
+
+def load_payment_rules() -> List[Dict]:
+    """The persisted payment rule payloads, one JSON row per account."""
+    if _db_conn is None:
+        init_db()
+    with _db_lock:
+        cur = _db_conn.cursor()
+        cur.execute('SELECT payload FROM payment_rules_v1 ORDER BY owner_pubkey')
+        rows = []
+        for (payload,) in cur.fetchall():
+            try:
+                rows.append(json.loads(payload))
+            except (TypeError, ValueError) as exc:
+                raise ValueError('malformed payment rule payload in the database') from exc
+        return rows
 
 
 def load_rule_clauses() -> List[Dict]:

@@ -30,6 +30,13 @@ from consensus.rule_offers import (
     RuleOfferDecision,
     clause_body_v1,
 )
+from consensus.payment_rules import (
+    PaymentConfig,
+    PERIOD_SECONDS,
+    TRIGGER_CREDIT,
+    TRIGGER_DUE,
+    TRIGGER_EXECUTE,
+)
 
 pytestmark = pytest.mark.usefixtures("isolated_chain_state")
 
@@ -38,6 +45,15 @@ B = "bb" * 48
 C = "cc" * 48
 BLOCK_RULE = "always ( o5[t]:bv[24] = { #x000000 }:bv[24] )."
 TARGET = 5
+PAY_START = 1796083200
+PAY_HARD_END = PAY_START + 10 * 604800
+PAY_HOLD = (
+    "always ("
+    " ( i7[t]:bv[8] = { #x02 }:bv[8] ) "
+    " ? ( o39[t]:bv[24] = i1[t]:bv[24] ) "
+    " : ( o39[t]:bv[24] = { #x000000 }:bv[24] )"
+    ")."
+)
 
 
 def _seed_state(lm):
@@ -152,6 +168,43 @@ def test_empty_book_round_trips_as_empty(temp_database):
     reloaded = _reload()
 
     assert reloaded.rule_offers.is_empty()
+    assert reloaded.consensus_meta_hash() == before
+
+
+def test_payment_rule_round_trips_through_the_database(temp_database):
+    """A payment rule, its clause and its root survive a restart.
+
+    The root is bound into consensus_meta_hash only when a rule exists, so the
+    before/after hash comparison also proves the gated field is restored.
+    """
+    lm = _seed_state(ConsensusLifecycleManager(active_validators=[A]))
+    config = PaymentConfig(
+        owner=A,
+        parties=(A, B, C, "", "", "", "", ""),
+        open_slots=0,
+        triggers=TRIGGER_CREDIT | TRIGGER_DUE | TRIGGER_EXECUTE,
+        period_kind=PERIOD_SECONDS,
+        period_seconds=604800,
+        first_due_at=PAY_START,
+        hard_end=PAY_HARD_END,
+        refund_slot=1,
+        max_per_run=5000,
+        max_total=5000,
+        max_occurrences=10,
+        max_fee_per_run=100,
+        o5_exempt=1 << 1,
+    )
+    lm.payment_rules.install(config, PAY_HOLD, now=PAY_START, height=1)
+    root = lm.payment_rules.root()
+    before = lm.consensus_meta_hash()
+    assert root
+
+    reloaded = _reload()
+
+    rule = reloaded.payment_rules.get(A)
+    assert rule is not None, "payment rule was lost across restart"
+    assert rule.clause == lm.payment_rules.get(A).clause
+    assert reloaded.payment_rules.root() == root
     assert reloaded.consensus_meta_hash() == before
 
 
@@ -332,6 +385,9 @@ def test_every_commit_site_persists_rule_offers():
     tree = ast.parse(source)
     required = {
         "rule_offers", "rule_clauses", "max_rule_txs_per_block",
+        # Payment rules: the rule book root is hash-bound, so a commit path
+        # that omits it rehydrates a stale book after a restart.
+        "payment_rules",
         # Limits and usage counters of the shared-rule budget are hash-bound.
         "shared_rule_budget",
         # Co-signature approvals: the request book root (including which
