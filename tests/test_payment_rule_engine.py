@@ -140,6 +140,26 @@ class _HoldEvaluator(_PaymentEvaluator):
         return {}
 
 
+class _CreditHoldDueEvaluator(_PaymentEvaluator):
+    """Hold every credit, then a due run only when free reaches 1,000.
+
+    The two triggers are deliberately coupled: the due run must see the hold
+    that the credit created in the same block, or it judges the account rich.
+    """
+
+    def outputs(self, clause, inputs, timeout=None):
+        trigger = int(inputs.get("i7", 0))
+        if trigger == 2:
+            return {"o39": int(inputs.get("i1", 0))}
+        if trigger == 1 and int(inputs.get("i2", 0)) >= 1000:
+            next_due = int(inputs["i5"]) + 3600
+            out = {"o31": 1000}
+            if next_due <= HARD_END:
+                out["o41"] = next_due
+            return out
+        return {}
+
+
 def _lifecycle():
     return ConsensusLifecycleManager(active_validators=[ALICE])
 
@@ -382,3 +402,35 @@ def test_due_sweep_pays_after_the_loop(payment_pool):
         height=HEIGHT + 2)
     assert balances[ALICE] == 975
     assert lifecycle.payment_rules.get(ALICE).occurrences == 1
+
+
+def test_due_sweep_sees_a_credit_hold_from_the_same_block(payment_pool):
+    """The sweep must read the adopted rule book, not the pre-block one."""
+    sender_policy.set_evaluator("payment", _CreditHoldDueEvaluator())
+    lifecycle = _lifecycle()
+    balances = {ALICE: 1000, BOB: 100000, CAROL: 100000}
+    sequences = {}
+
+    lifecycle, result, _ = _run(
+        [_install(triggers=TRIGGER_CREDIT | TRIGGER_DUE,
+                  first_due_at=NOW + 50, max_per_run=2000)],
+        lifecycle, balances, sequences)
+    assert result.accepted_transactions, result.receipts
+    assert balances[ALICE] == 990
+
+    # The credit holds its whole 100, so the block-end due run sees free 990,
+    # not the 1,090 chain balance. The due clause writes no payment, the host
+    # moves next_due one period out and charges the 10 due fee from free.
+    lifecycle, result, _ = _run(
+        [_transfer(BOB, ALICE, 100, SK_BOB, 0)],
+        lifecycle, balances, sequences, now=NOW + 60, height=HEIGHT + 1)
+    assert result.accepted_transactions, result.receipts
+    assert balances[ALICE] == 1080
+    assert balances[BOB] == 99890
+    assert balances[PROPOSER] == 30
+    rule = lifecycle.payment_rules.get(ALICE)
+    assert [lot.amount for lot in rule.holds] == [100]
+    assert rule.paid_total == 0
+    assert rule.occurrences == 0
+    # The next weekly anchor is past hard_end, so the host clamps it.
+    assert rule.next_due == HARD_END

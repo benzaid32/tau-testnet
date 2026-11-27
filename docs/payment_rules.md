@@ -187,6 +187,10 @@ schedule, the counters, the held lots and the closed flag, plus any payment
 transactions for that owner still in the mempool. `held_total` is included when
 lots exist. Use `tau-testnet payment show [address]` as a shortcut.
 
+`getaccountstate` now reports `held_balance` and `free_balance` alongside
+`chain_balance`. `free_balance` is what the account can spend or pay fees with;
+`available_balance` also nets pending outgoing transfers and fees.
+
 ## CLI
 
 ```bash

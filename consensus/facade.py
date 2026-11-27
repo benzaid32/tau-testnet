@@ -211,6 +211,16 @@ class TipAdmissionView:
         rule = self.payment_rule(owner)
         return None if rule is None else int(rule["version"])
 
+    def held_balance(self, owner: str) -> int:
+        """Held payment-rule balance at the canonical tip: not spendable."""
+        lm = getattr(chain_state, "_lifecycle_manager", None)
+        if lm is None:
+            return 0
+        try:
+            return int(lm.payment_rules.held_total(owner))
+        except Exception:
+            return 0
+
     # --- Co-signature approvals -------------------------------------------
     #
     # Request and vote rows come from the persisted tables, as rule sharing

@@ -3731,7 +3731,15 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
         # that lands in this block is available to the owner's due run. At most
         # 16 rules run; the rest stay due and carry to the next block. A failed
         # run moves nothing and leaves the due point open, so it retries.
-        payment_book = getattr(_block_lifecycle, "payment_rules", None)
+        #
+        # In proposal mode the per-transaction forks are adopted into
+        # `proposal.lifecycle`, not into `_block_lifecycle`. The sweep must read
+        # the adopted book, or it misses this block's installs, credits and
+        # holds and can spend money the credit just locked.
+        _latest_lifecycle = (
+            proposal.lifecycle if proposal is not None else _block_lifecycle
+        )
+        payment_book = getattr(_latest_lifecycle, "payment_rules", None)
         if (payment_book is not None and target_balances is not None
                 and block_timestamp is not None and block_height is not None):
             now = int(block_timestamp)
@@ -3746,7 +3754,7 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
 
             def _due_policy(owner):
                 def _allowed(party, amount):
-                    clause = _block_lifecycle.rule_offers.clause_for(
+                    clause = _latest_lifecycle.rule_offers.clause_for(
                         owner, tau_defs.USER_POLICY_STREAM_INDEX
                     )
                     if not clause:

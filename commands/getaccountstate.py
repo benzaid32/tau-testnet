@@ -64,8 +64,9 @@ def execute(raw_command: str, container):
         tip = TipAdmissionView()
         escrowed_out = tip.escrowed_out(address)
         escrowed_in = tip.escrowed_in(address)
+        held_balance = tip.held_balance(address)
     except Exception:
-        escrowed_out = escrowed_in = 0
+        escrowed_out = escrowed_in = held_balance = 0
 
     pending_outgoing = 0
     pending_incoming = 0
@@ -103,13 +104,16 @@ def execute(raw_command: str, container):
         })
 
     total_out = pending_outgoing + pending_fees
-    available_balance = chain_balance - total_out
+    free_balance = max(0, chain_balance - held_balance)
+    available_balance = free_balance - total_out
     if available_balance < 0:
         available_balance = 0
 
     return api_response.success_response("getaccountstate", {
         "address": address,
         "chain_balance": str(chain_balance),
+        "held_balance": str(held_balance),
+        "free_balance": str(free_balance),
         "faucet_pending": bool(faucet_pending),
         "pending_outgoing": str(pending_outgoing),
         "pending_incoming": str(pending_incoming),
