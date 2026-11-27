@@ -743,3 +743,195 @@ def build_retract_transfer_tx(
         "fee_limit": str(fee_limit),
         "retractable_id": retractable_id.lower(),
     }
+
+# --------------------------------------------------------------------------- #
+# Payment rules (Bounty 01 v3)
+# --------------------------------------------------------------------------- #
+
+_PAYMENT_CONFIG_FIELDS = (
+    "owner", "parties", "open_slots", "triggers", "period_kind",
+    "period_seconds", "first_due_at", "hard_end", "refund_slot",
+    "max_per_run", "max_total", "max_occurrences", "max_fee_per_run",
+    "o5_exempt",
+)
+
+
+def payment_config_wire(config: Mapping[str, Any]) -> dict:
+    """Validate one payment config and return its canonical wire object.
+
+    The node parses the same fields with the same function, so a config the
+    CLI accepts is a config the engine can install. Optional fields are filled
+    in here, and keys are lowercased by the parser.
+    """
+    from consensus.payment_rules import parse_payment_config
+
+    parsed = parse_payment_config(config)
+    wire = {
+        "owner": parsed.owner,
+        "parties": list(parsed.parties),
+        "open_slots": parsed.open_slots,
+        "triggers": parsed.triggers,
+        "period_kind": parsed.period_kind,
+        "period_seconds": parsed.period_seconds,
+        "first_due_at": parsed.first_due_at,
+        "hard_end": parsed.hard_end,
+        "refund_slot": parsed.refund_slot,
+        "max_per_run": parsed.max_per_run,
+        "max_total": parsed.max_total,
+        "max_occurrences": parsed.max_occurrences,
+        "max_fee_per_run": parsed.max_fee_per_run,
+        "o5_exempt": parsed.o5_exempt,
+    }
+    return wire
+
+
+def _check_payment_owner(sender_pubkey: str, config: Mapping[str, Any]) -> None:
+    owner = str(config.get("owner") or "")
+    if owner.lower() != (sender_pubkey or "").lower():
+        raise ValueError("the payment rule owner must be the signing key")
+
+
+def build_payment_install_tx(
+    *,
+    sender_pubkey: str,
+    sequence_number: int,
+    expiration_time: int,
+    expire_at_height: int,
+    config: Mapping[str, Any],
+    rule_text: str,
+    fee_limit: str | int = "0",
+) -> dict:
+    """Construct a ``tx_type='payment_install'`` payload (without signature)."""
+    from consensus.payment_rules import (
+        parse_payment_config,
+        validate_payment_rule_text,
+    )
+
+    wire = payment_config_wire(config)
+    _check_payment_owner(sender_pubkey, wire)
+    if not isinstance(rule_text, str) or not rule_text.strip():
+        raise ValueError("rule_text must be a non-empty string")
+    validate_payment_rule_text(rule_text, parse_payment_config(wire))
+    return {
+        "tx_type": "payment_install",
+        "sender_pubkey": sender_pubkey,
+        "sequence_number": sequence_number,
+        "expiration_time": expiration_time,
+        "expire_at_height": _check_expire_at_height(expire_at_height),
+        "fee_limit": str(fee_limit),
+        "config": wire,
+        "rule_text": rule_text,
+    }
+
+
+def build_payment_update_tx(
+    *,
+    sender_pubkey: str,
+    sequence_number: int,
+    expiration_time: int,
+    expire_at_height: int,
+    config: Mapping[str, Any],
+    rule_text: str,
+    fee_limit: str | int = "0",
+) -> dict:
+    """Construct a ``tx_type='payment_update'`` payload (without signature)."""
+    payload = build_payment_install_tx(
+        sender_pubkey=sender_pubkey,
+        sequence_number=sequence_number,
+        expiration_time=expiration_time,
+        expire_at_height=expire_at_height,
+        config=config,
+        rule_text=rule_text,
+        fee_limit=fee_limit,
+    )
+    payload["tx_type"] = "payment_update"
+    return payload
+
+
+def build_payment_remove_tx(
+    *,
+    sender_pubkey: str,
+    sequence_number: int,
+    expiration_time: int,
+    expire_at_height: int,
+    owner: str,
+    fee_limit: str | int = "0",
+) -> dict:
+    """Construct a ``tx_type='payment_remove'`` payload (without signature)."""
+    if str(owner or "").lower() != (sender_pubkey or "").lower():
+        raise ValueError("only the owner may remove the rule")
+    return {
+        "tx_type": "payment_remove",
+        "sender_pubkey": sender_pubkey,
+        "sequence_number": sequence_number,
+        "expiration_time": expiration_time,
+        "expire_at_height": _check_expire_at_height(expire_at_height),
+        "fee_limit": str(fee_limit),
+        "owner": owner.lower(),
+    }
+
+
+def build_payment_close_tx(
+    *,
+    sender_pubkey: str,
+    sequence_number: int,
+    expiration_time: int,
+    expire_at_height: int,
+    owner: str,
+    fee_limit: str | int = "0",
+) -> dict:
+    """Construct a ``tx_type='payment_close'`` payload (without signature).
+
+    Anyone may close after hard_end. The signer is the fee payer, not the owner.
+    """
+    return {
+        "tx_type": "payment_close",
+        "sender_pubkey": sender_pubkey,
+        "sequence_number": sequence_number,
+        "expiration_time": expiration_time,
+        "expire_at_height": _check_expire_at_height(expire_at_height),
+        "fee_limit": str(fee_limit),
+        "owner": owner.lower(),
+    }
+
+
+def build_payment_execute_tx(
+    *,
+    sender_pubkey: str,
+    sequence_number: int,
+    expiration_time: int,
+    expire_at_height: int,
+    owner: str,
+    version: int,
+    amount: int,
+    open_keys: Mapping[int, str] | None = None,
+    executor_data: list[int] | None = None,
+    fee_limit: str | int = "0",
+) -> dict:
+    """Construct a ``tx_type='payment_execute'`` payload (without signature).
+
+    Anyone may execute. ``version`` pins the rule the executor inspected, so a
+    concurrent update makes this a failed run rather than a different payment.
+    """
+    from consensus.payment_rules import parse_payment_execute
+
+    if not isinstance(version, int) or version < 1:
+        raise ValueError("version must be a positive integer")
+    if not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a positive integer")
+    payload = {
+        "tx_type": "payment_execute",
+        "sender_pubkey": sender_pubkey,
+        "sequence_number": sequence_number,
+        "expiration_time": expiration_time,
+        "expire_at_height": _check_expire_at_height(expire_at_height),
+        "fee_limit": str(fee_limit),
+        "owner": owner.lower(),
+        "version": version,
+        "amount": amount,
+        "open_keys": {str(slot): key.lower() for slot, key in (open_keys or {}).items()},
+        "executor_data": list(executor_data or []),
+    }
+    # Parse it once here so a shape error is a local error, not a rejected tx.
+    parse_payment_execute(payload)
+    return payload

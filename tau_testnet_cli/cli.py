@@ -887,6 +887,128 @@ def _now() -> float:
 
 
 # --------------------------------------------------------------------------- #
+# Payment rule handlers (Bounty 01 v3)
+# --------------------------------------------------------------------------- #
+
+
+def _read_payment_config(args: argparse.Namespace) -> dict:
+    """The signed config object, from --config (inline JSON) or --config-file."""
+    inline = getattr(args, "config", None)
+    path = getattr(args, "config_file", None)
+    if inline and path:
+        raise _PayloadError("give one of --config or --config-file, not both")
+    if not inline and not path:
+        raise _PayloadError("one of --config or --config-file is required")
+    if path:
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+        except OSError as exc:
+            raise _PayloadError(f"cannot read {path}: {exc}") from exc
+    else:
+        text = inline
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise _PayloadError(f"payment config is not valid JSON: {exc}") from exc
+    if not isinstance(obj, dict):
+        raise _PayloadError("payment config must be a JSON object")
+    return obj
+
+
+def _payment_write(args: argparse.Namespace, tx_type: str) -> int:
+    try:
+        config = _read_payment_config(args)
+        rule_text = _read_rule_text(args)
+    except _PayloadError as exc:
+        print_error(str(exc))
+        return EXIT_LOCAL
+
+    builder = (
+        tx_mod.build_payment_install_tx
+        if tx_type == "payment_install"
+        else tx_mod.build_payment_update_tx
+    )
+    return _submit_rule_tx(
+        args,
+        lambda pubkey, seq, height: builder(
+            sender_pubkey=pubkey,
+            sequence_number=seq,
+            expiration_time=int(_now()) + args.expiry,
+            expire_at_height=height,
+            config=config,
+            rule_text=rule_text,
+        ),
+    )
+
+
+def cmd_payment_install(args: argparse.Namespace) -> int:
+    return _payment_write(args, "payment_install")
+
+
+def cmd_payment_update(args: argparse.Namespace) -> int:
+    return _payment_write(args, "payment_update")
+
+
+def cmd_payment_remove(args: argparse.Namespace) -> int:
+    return _submit_rule_tx(
+        args,
+        lambda pubkey, seq, height: tx_mod.build_payment_remove_tx(
+            sender_pubkey=pubkey,
+            sequence_number=seq,
+            expiration_time=int(_now()) + args.expiry,
+            expire_at_height=height,
+            owner=args.owner or pubkey,
+        ),
+    )
+
+
+def cmd_payment_close(args: argparse.Namespace) -> int:
+    return _submit_rule_tx(
+        args,
+        lambda pubkey, seq, height: tx_mod.build_payment_close_tx(
+            sender_pubkey=pubkey,
+            sequence_number=seq,
+            expiration_time=int(_now()) + args.expiry,
+            expire_at_height=height,
+            owner=args.owner,
+        ),
+    )
+
+
+def cmd_payment_execute(args: argparse.Namespace) -> int:
+    try:
+        open_keys = _parse_kv_pairs(args.open_key, "open-key")
+    except _PayloadError as exc:
+        print_error(str(exc))
+        return EXIT_LOCAL
+    return _submit_rule_tx(
+        args,
+        lambda pubkey, seq, height: tx_mod.build_payment_execute_tx(
+            sender_pubkey=pubkey,
+            sequence_number=seq,
+            expiration_time=int(_now()) + args.expiry,
+            expire_at_height=height,
+            owner=args.owner,
+            version=args.version,
+            amount=args.amount,
+            open_keys={int(slot): key for slot, key in open_keys.items()},
+            executor_data=list(args.data or []),
+        ),
+    )
+
+
+def cmd_payment_show(args: argparse.Namespace) -> int:
+    address = args.address
+    if not address:
+        try:
+            _sk, address = _resolve_signing_key(args)
+        except _PayloadError as exc:
+            print_error(str(exc))
+            return EXIT_LOCAL
+    return _simple_query(args, f"getpaymentrule {address}")
+
+
+# --------------------------------------------------------------------------- #
 # Node lifecycle handlers
 # --------------------------------------------------------------------------- #
 
@@ -1216,6 +1338,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_tx_subparsers(sub)
     _add_gov_subparsers(sub)
     _add_rule_subparsers(sub)
+    _add_payment_subparsers(sub)
     _add_approval_subparsers(sub)
     _add_policy_subparsers(sub)
     _add_retractable_subparsers(sub)
@@ -2496,6 +2619,114 @@ def _add_retractable_subparsers(sub) -> None:
     rid_release.add_argument("--release-at-height", type=int)
     rid_release.add_argument("--release-at-time", type=int)
     p_rid.set_defaults(func=cmd_retractable_id)
+
+
+def _add_payment_subparsers(sub) -> None:
+    """`tau-testnet payment ...` -- install, update, remove, execute, close."""
+    p_pay = sub.add_parser(
+        "payment",
+        parents=[_GLOBAL_PARENT],
+        help="Account payment rules: install, update, remove, execute, close",
+    )
+    psub = p_pay.add_subparsers(dest="payment_command", required=True)
+    common = [_GLOBAL_PARENT]
+
+    def _key_group(parser, required=True):
+        src = parser.add_mutually_exclusive_group(required=required)
+        src.add_argument("--key", help="Logical name of a saved key")
+        src.add_argument("--privkey", help="Private key (hex or decimal)")
+
+    def _config_source(parser):
+        src = parser.add_mutually_exclusive_group(required=True)
+        src.add_argument("--config", help="Payment config as an inline JSON object")
+        src.add_argument(
+            "--config-file", help="File containing the payment config JSON object"
+        )
+
+    def _rule_source(parser):
+        src = parser.add_mutually_exclusive_group(required=True)
+        src.add_argument("--rule", help="Tau clause text")
+        src.add_argument("--rule-file", help="File containing the Tau clause text")
+
+    def _tx_flags(parser):
+        parser.add_argument("--fee", default=None, help=FEE_HELP)
+        parser.add_argument(
+            "--expiry",
+            type=int,
+            default=tx_mod.DEFAULT_EXPIRY_SECONDS,
+            help="Seconds until expiration_time (default: %(default)s)",
+        )
+        window = parser.add_mutually_exclusive_group()
+        window.add_argument(
+            "--expire-in",
+            type=_block_count,
+            default=tx_mod.DEFAULT_EXPIRY_BLOCKS,
+            help="Blocks the transaction may land in (default: %(default)s)",
+        )
+        window.add_argument(
+            "--expire-at-height", type=int,
+            help="Absolute height at which the transaction expires",
+        )
+
+    for name, func, blurb in (
+        ("install", cmd_payment_install, "Install one payment rule for your account"),
+        ("update", cmd_payment_update, "Replace the clause or config of your rule"),
+    ):
+        parser = psub.add_parser(name, parents=common, help=blurb)
+        _key_group(parser)
+        _config_source(parser)
+        _rule_source(parser)
+        _tx_flags(parser)
+        parser.set_defaults(func=func)
+
+    p_remove = psub.add_parser(
+        "remove", parents=common,
+        help="Remove your rule and refund every held lot",
+    )
+    _key_group(p_remove)
+    p_remove.add_argument(
+        "--owner", help="Rule owner (defaults to the signing key; must match)"
+    )
+    _tx_flags(p_remove)
+    p_remove.set_defaults(func=cmd_payment_remove)
+
+    p_close = psub.add_parser(
+        "close", parents=common,
+        help="Close a rule after hard_end and refund every held lot",
+    )
+    _key_group(p_close)
+    p_close.add_argument("--owner", required=True, help="Rule owner (96 hex)")
+    _tx_flags(p_close)
+    p_close.set_defaults(func=cmd_payment_close)
+
+    p_exec = psub.add_parser(
+        "execute", parents=common,
+        help="Ask an owner's rule to pay now (anyone may send this)",
+    )
+    _key_group(p_exec)
+    p_exec.add_argument("--owner", required=True, help="Rule owner (96 hex)")
+    p_exec.add_argument("--version", required=True, type=int, help="Rule version")
+    p_exec.add_argument("--amount", required=True, type=int, help="Request amount")
+    p_exec.add_argument(
+        "--open-key", action="append", default=None, metavar="SLOT=PUBKEY",
+        help="Fill an open party slot; repeatable",
+    )
+    p_exec.add_argument(
+        "--data", action="append", type=int, default=None, metavar="WORD",
+        help="Executor data word; repeatable, up to eight",
+    )
+    _tx_flags(p_exec)
+    p_exec.set_defaults(func=cmd_payment_execute)
+
+    p_show = psub.add_parser(
+        "show", parents=common, help="Show one account's live payment rule"
+    )
+    p_show.add_argument(
+        "address", nargs="?",
+        help="Owner public key (defaults to --key/--privkey owner)",
+    )
+    _key_group(p_show, required=False)
+    p_show.set_defaults(func=cmd_payment_show)
 
 
 def _add_rule_subparsers(sub) -> None:

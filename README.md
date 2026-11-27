@@ -649,6 +649,54 @@ Timing caveats:
 
 **Upgrade.** This adds a field to the consensus metadata hash with no activation flag, so it needs a regenesis and every node on the same build. An older binary forks at the first park block.
 
+## Payment rules
+
+Long-form guide: [docs/payment_rules.md](docs/payment_rules.md).
+
+A payment rule attaches one Tau clause to one account. The clause decides what
+the account pays on a credit, on an execute request and at a due time; what it
+holds back; when the next due point is; and when the rule closes. It runs on the
+node, so a due payment needs nobody online.
+
+```bash
+tau-testnet payment install --key alice --config-file rent.json --rule-file rent.tau
+tau-testnet payment update  --key alice --config-file rent2.json --rule-file rent2.tau
+tau-testnet payment remove  --key alice                 # refunds every held lot
+tau-testnet payment execute --key agent --owner <alice> --version 3 --amount 500
+tau-testnet payment close   --key agent --owner <alice> # after hard_end
+tau-testnet payment show <alice>
+```
+
+Semantics:
+
+- **One rule per account.** The config fixes the parties, the triggers, the
+  schedule, the caps and the refund slot. The clause writes only `o30..o45`.
+  Inputs are `i1..i22`, the eight party keys in `i30..i37` and eight executor
+  words in `i40..i47`.
+- **Credit.** The recipient's rule runs inside the transfer that credits the
+  account, before the money is spendable. The payer pays one normal fee. The
+  rule sees the gross and the sender, pays slots and holds part of the gross;
+  the rest becomes free balance.
+- **Execute.** Anyone may send it. It names the rule version it inspected, so a
+  concurrent update fails the run instead of paying under a different rule.
+  The transaction stands, its fee is charged, nothing moves.
+- **Due.** After the block's transactions, at most 16 due rules run. The fee
+  comes from the owner's free balance, capped by `max_fee_per_run`. A failed run
+  stays due and retries. The rule can move its own due point with `o41`, at
+  least one hour ahead and no later than `hard_end`.
+- **Held money.** A hold is real balance the owner cannot spend: transfers,
+  payment runs and fee settlement all subtract it. Only a rule release, or the
+  refund on `remove`/`close`, can move it.
+- **Ending.** The clause closes the rule with `o38 = 1`; the remaining held is
+  refunded to the fixed refund slot. After `hard_end` anyone may send
+  `payment_close`. Before it, the owner may `remove`.
+- **Reads.** `getpaymentrule <owner>` returns the config, the clause and digest,
+  the schedule, the counters, the held lots and the mempool entries.
+
+The book is part of lifecycle state; `payment_rules_root` joins the meta hash
+only while the book is non-empty, so an empty book keeps the old hash and no
+regenesis is required. Nodes must upgrade before the first rule lands.
+
 ## Mempool policy
 
 - **Lanes** — every tx is classified `fast` (coin transfers) or `slow` (anything carrying Tau rule text: `rule_offer`, `rule_offer_accept`, `consensus_rule_update`, or a `user_tx` with a non-empty `operations["0"]`). A `user_tx` carrying both a rule and transfers is `slow` — the signature covers the whole payload, so it cannot be split. Applying a rule builds or recompiles Tau state, which costs far more than a transfer's one cheap step; without separation a burst of rule work delays every queued transfer. Fee priority cannot express the split, because a rule emits its own `o8` user fee and can therefore price itself to the front of the queue.
