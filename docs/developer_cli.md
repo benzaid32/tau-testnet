@@ -68,6 +68,7 @@ Error codes emitted by the node, by origin:
 | `sendtx` approval request | `APPROVAL_NOT_NEEDED`: the policy of the sender allows the transfer with no votes, so send it as an ordinary transfer. Only admission gives it, because block apply drops such a request. |
 | Admission (`consensus/admission.py`) | `ADMISSION_TIMEOUT`, `ADMISSION_UNAVAILABLE`, `DUPLICATE_UPDATE`, `ALREADY_VOTED`, `UNSCOPED_USER_RULE`, `WIDTH_MISMATCH`, `RULE_WITH_TRANSFERS`, `MIXED_OUTPUT_RULE`, `CLAUSE_SHAPE`, `DUPLICATE_REQUEST`, `TOO_MANY_REQUESTS`, `NOT_AN_APPROVER`, `UNKNOWN_REQUEST`, `REQUEST_EXPIRED`, `REQUEST_RESOLVED`, `RULE_CHANGE_NEEDS_APPROVAL`, `INVALID_RULE_CHANGE_REQUEST`, `INVALID_RULE_CHANGE_CANCEL`, `NOT_REQUEST_SENDER` |
 | `createblock` | `MEMPOOL_EMPTY`, `MINING_NOT_ELIGIBLE`, `MINING_BUSY`, `MINING_CONFIG_ERROR`, `MINING_FAILED`, `BLOCK_NOT_CREATED` |
+| Payment rules (`consensus/admission.py`) | `rule_exists`, `rule_not_found`, `rule_closed`, `rule_has_hold`, `rule_shape`, `rule_clause_structure`, `rule_clause_too_large`, `refund_slot_locked`, `refund_party_locked`, `refund_exempt_locked`, `stale_version`, `trigger_disabled`, `open_slot_not_open`, `not_hard_end`, `NOT_OWNER` |
 | Governance / rule / approval reads | `GOVERNANCE_ERROR`, `OFFER_UNKNOWN`, `REQUEST_UNKNOWN`, `FEATURE_INACTIVE`, `TAU_UNAVAILABLE`, `TAU_ERROR` |
 
 > Earlier revisions of this table listed `NOT_FOUND` and `TAU_NOT_READY`. Neither
@@ -179,6 +180,7 @@ The full registry (28 names, `app/container.py`):
 | `getretractable` | `getretractable <retractable_id>` — 64 hex chars |
 | `getretractables` | `getretractables <address> [in\|out\|all]` (default `all`) |
 | `getretractableid` | `getretractableid <json_payload>` |
+| `getpaymentrule` | `getpaymentrule <owner_pubkey>` — the live rule, the held total and pending payment transactions |
 
 `gettimestamp` and `getcurrenttimestamp` share one handler, and it hardcodes
 its own name: a `getcurrenttimestamp` request comes back with
@@ -573,6 +575,78 @@ RPC replies:
 - `gettxstatus` adds `retractable: {id, status}` to a confirmed park and
   `retracts` to a confirmed retract. `getaccountstate` adds `escrowed_out` and
   `escrowed_in`, and a queued park counts as `pending_outgoing`.
+
+## Payment rules
+
+One Tau clause per account decides what the account pays, when, what it holds
+back and when the rule ends. Semantics, the ABI, the caps and the failure policy
+are in [payment_rules.md](payment_rules.md); the operator view is
+[payment_operator.md](payment_operator.md).
+
+```bash
+# Install. The config is JSON; the clause is a Tau file or inline text.
+tau-testnet payment install --key alice --config-file rent.json --rule-file rent.tau
+
+# Update. Refused while any held lot exists.
+tau-testnet payment update --key alice --config-file rent2.json --rule-file rent2.tau
+
+# Remove before hard_end. Every held lot goes to the fixed refund slot.
+tau-testnet payment remove --key alice
+
+# Execute. Anyone may send this; the signer pays the fee and is i12.
+tau-testnet payment execute --key agent --owner <alice> --version 3 --amount 500
+
+# Execute with an open slot and two data words.
+tau-testnet payment execute --key agent --owner <alice> --version 3 --amount 500 \
+    --open-key 2=<worker_pubkey> --data 7 --data 42
+
+# Close after hard_end. Anyone may send this.
+tau-testnet payment close --key agent --owner <alice>
+
+# Read the rule, the held total and pending payment transactions.
+tau-testnet payment show <alice>
+tau-testnet --json payment show <alice> | jq '.data.rule.holds, .data.held_total'
+tau-testnet rpc "getpaymentrule <alice>"
+```
+
+Every submit command takes `--fee`, `--expiry`, `--expire-in` and
+`--expire-at-height`. Without `--fee`, the CLI estimates through `checktx
+estimate` and signs again with the result. A payment type is fee-bearing, so the
+estimate path applies.
+
+Raw transactions:
+
+| `tx_type` | Signed fields beyond the envelope |
+|---|---|
+| `payment_install`, `payment_update` | `config`, `rule_text` |
+| `payment_remove`, `payment_close` | `owner` |
+| `payment_execute` | `owner`, `version`, `amount`, `open_keys`, `executor_data` |
+
+The owner signs install, update and remove; the sender must equal `config.owner`
+for the writes and `owner` for remove. Anyone signs execute and close. Open keys
+are an object from slot number to public key. Executor data is an array of at
+most eight non-negative integers.
+
+RPC replies:
+
+- `getpaymentrule` returns `owner`, `found`, `pending`, and when found `rule`
+  (config, version, clause, hash, schedule, counters, memory, holds, closed) and
+  `held_total`.
+- `getaccountstate` returns `chain_balance`, `held_balance`, `free_balance` and
+  `available_balance`. `available_balance` also subtracts pending outgoing
+  transfers and fees.
+- `gettxstatus` adds `payment_runs` to a confirmed payment transaction. Each run
+  has `context`, `owner`, `trigger`, `version`, `gross`, `payments`,
+  `owner_release`, `hold_added`, `hold_release_at`, `refund`, `refund_party`,
+  `fee`, `paid`, `net`, the counters, `next_due` and `status`.
+- A payment transaction in the mempool appears under `pending` with its type and
+  submitter; an install or update also carries the rule text and its SHA-256.
+
+Exit codes are the same as the other transaction commands: `1` for a node error,
+`3` for a connection error, `4` for a local key or file error. A payment
+transaction can be refused at admission with a code from the payment row in the
+error table above; a refused execute is included and pays its fee, so it exits
+`0` and its receipt says the run failed.
 
 ## Governance
 

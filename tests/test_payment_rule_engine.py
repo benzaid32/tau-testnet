@@ -49,6 +49,7 @@ PROPOSER = "d4" * 48
 OFFER_RULE = "always ( o5[t]:bv[24] = { #x000000 }:bv[24] )."
 
 NOW = 1795737600          # 2026-11-27 00:00 UTC
+DAY = 86400
 HARD_END = NOW + 100000
 
 # The clause is signed and screened like a real one. The evaluator is scripted,
@@ -160,6 +161,42 @@ class _CreditHoldDueEvaluator(_PaymentEvaluator):
         return {}
 
 
+class _CompositionEvaluator(_PaymentEvaluator):
+    """The criteria case: split, weekly allowance, partial draws, refund.
+
+    Slot 1 is the refund party, slot 2 is savings. The credit splits 1,000 to
+    savings and holds the rest. An execute can release at most 500 per period.
+    The due run moves the schedule to the deadline, then pays the release back
+    to the refund party and closes.
+    """
+
+    def __init__(self, deadline):
+        self.deadline = deadline
+
+    def outputs(self, clause, inputs, timeout=None):
+        trigger = int(inputs.get("i7", 0))
+        amount = int(inputs.get("i1", 0))
+        released = int(inputs.get("i3", 0))
+        now = int(inputs.get("i5", 0))
+        paid_period = int(inputs.get("i9", 0))
+        if trigger == 2:
+            if amount >= 1000:
+                return {"o32": 1000, "o39": amount - 1000}
+            return {}
+        if trigger == 3:
+            if (amount <= 500 and paid_period + amount <= 500
+                    and released >= amount):
+                return {"o30": amount}
+            return {}
+        if trigger == 1:
+            if now >= self.deadline:
+                if released > 0:
+                    return {"o31": released, "o38": 1}
+                return {"o38": 1}
+            return {"o41": self.deadline}
+        return {}
+
+
 def _lifecycle():
     return ConsensusLifecycleManager(active_validators=[ALICE])
 
@@ -248,6 +285,18 @@ def _install(seq=0, **over):
 def _sign_mutated(tx, sk):
     tx.pop("signature", None)
     return _sign(tx, sk)
+
+
+def _install_for(owner, sk, parties, refund_slot, seq=0, **over):
+    tx = _tx("payment_install", owner, sk, seq)
+    config = _config(
+        owner, parties,
+        TRIGGER_CREDIT | TRIGGER_DUE | TRIGGER_EXECUTE)
+    config.update(refund_slot=refund_slot)
+    config.update(over)
+    tx["config"] = config
+    tx["rule_text"] = CLAUSE
+    return _sign_mutated(tx, sk)
 
 
 def _transfer(frm, to, amount, sk, seq):
@@ -434,3 +483,71 @@ def test_due_sweep_sees_a_credit_hold_from_the_same_block(payment_pool):
     assert rule.occurrences == 0
     # The next weekly anchor is past hard_end, so the host clamps it.
     assert rule.next_due == HARD_END
+
+
+def test_composition_split_allowance_and_offline_refund():
+    """The #34 criteria case, through apply: split, allowance, refund."""
+    deadline = NOW + 21 * DAY
+    hard_end = deadline + DAY
+    sender_policy.set_evaluator("payment", _CompositionEvaluator(deadline))
+    lifecycle = _lifecycle()
+    balances = {ALICE: 100000, BOB: 1000, CAROL: 100000}
+    sequences = {}
+    parties = (BOB, ALICE, CAROL, "", "", "", "", "")
+
+    lifecycle, result, _ = _run(
+        [_install_for(BOB, SK_BOB, parties, 1, first_due_at=NOW + 50,
+                      hard_end=hard_end, max_per_run=5000, max_total=10000,
+                      max_occurrences=20)],
+        lifecycle, balances, sequences)
+    assert result.accepted_transactions, result.receipts
+    assert balances[BOB] == 990
+
+    # One credit, one fee. 1,000 is split to Carol's savings slot and 4,000
+    # is held for Bob. Bob cannot spend the held part.
+    lifecycle, result, _ = _run(
+        [_transfer(ALICE, BOB, 5000, SK_ALICE, 0)],
+        lifecycle, balances, sequences, now=NOW + 1, height=HEIGHT + 1)
+    assert result.accepted_transactions, result.receipts
+    assert balances[BOB] == 4990
+    assert balances[CAROL] == 101000
+    book = lifecycle.payment_rules
+    assert book.held_total(BOB) == 4000
+
+    # The first due run moves the schedule to the deadline and charges 10.
+    lifecycle, result, _ = _run(
+        [], lifecycle, balances, sequences,
+        now=NOW + 50, height=HEIGHT + 2)
+    rule = lifecycle.payment_rules.get(BOB)
+    assert rule.next_due == deadline
+    assert balances[BOB] == 4980
+
+    # Bob draws 500, 500 and 200 in three periods. The clause enforces the
+    # weekly allowance; the host only counts.
+    for index, (amount, at) in enumerate((
+            (500, NOW + 3 * DAY),
+            (500, NOW + 10 * DAY),
+            (200, NOW + 17 * DAY))):
+        lifecycle, result, _ = _run(
+            [_execute(BOB, 1, amount, index)],
+            lifecycle, balances, sequences,
+            now=at, height=HEIGHT + 3 + index)
+        assert result.accepted_transactions, result.receipts
+        assert lifecycle.payment_rules.held_total(BOB) == (3500, 3000, 2800)[index]
+        assert lifecycle.payment_rules.get(BOB).paid_total >= amount
+
+    assert lifecycle.payment_rules.held_total(BOB) == 2800
+
+    # Alice is offline. The node's deadline run pays her 2,800 and closes.
+    lifecycle, result, _ = _run(
+        [], lifecycle, balances, sequences,
+        now=deadline, height=HEIGHT + 6)
+    rule = lifecycle.payment_rules.get(BOB)
+    assert rule.closed
+    assert lifecycle.payment_rules.held_total(BOB) == 0
+    assert balances[BOB] == 2170
+    assert balances[ALICE] == 97790
+    assert balances[CAROL] == 100970
+    assert balances[PROPOSER] == 70
+    assert rule.paid_total == 5000
+    assert rule.occurrences == 5

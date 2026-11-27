@@ -30,15 +30,17 @@ account can spend: for an account with no record on the chain yet, it includes
 the faucet grant of the genesis, and `faucet_pending` is `true`. Two additive
 node commands give a wallet the mempool view:
 
-- `getaccountstate <address>` — `chain_balance`, `faucet_pending`, `pending_outgoing`,
-  `pending_incoming`, `pending_fees`, `available_balance`, and a `pending_txs`
-  list. `pending_outgoing` is the transfer total only; the sender's admission fee
-  estimate is reported separately in `pending_fees`. `available_balance = max(0,
-  chain_balance − pending_outgoing − pending_fees)`; unconfirmed incoming is
-  reported but not spendable. All amounts are decimal strings.
-  `chain_balance − available_balance` is the authoritative "not currently
-  spendable" amount — it stays correct regardless of how the constituent fields
-  are split, so prefer it over summing them yourself.
+- `getaccountstate <address>` — `chain_balance`, `held_balance`, `free_balance`,
+  `faucet_pending`, `pending_outgoing`, `pending_incoming`, `pending_fees`,
+  `available_balance`, and a `pending_txs` list. `free_balance = max(0,
+  chain_balance − held_balance)`; a payment rule's held lots cannot be spent by
+  the owner. `pending_outgoing` is the transfer total only; the sender's
+  admission fee estimate is reported separately in `pending_fees`.
+  `available_balance = max(0, free_balance − pending_outgoing − pending_fees)`;
+  unconfirmed incoming is reported but not spendable. All amounts are decimal
+  strings. `chain_balance − available_balance` is the authoritative "not
+  currently spendable" amount — it stays correct regardless of how the
+  constituent fields are split, so prefer it over summing them yourself.
 - `gettxstatus <tx_hash>` — `queued` | `confirmed` | `expired` | `evicted` |
   `rejected` | `unknown`. `sendtx` returns the `tx_hash` on success, so a wallet
   can poll status right after queuing.
@@ -311,6 +313,43 @@ satisfiability is **not** checked: tau-lang exposes `sat`/`unsat`/`valid` in C++
 but not through its Python bindings, so a logical contradiction cannot be
 detected at all. A clean report means *no conflict was observed*, not that none
 exists. Read the rule text before accepting it.
+
+## Payment Rules
+
+A payment rule is one Tau clause attached to one account. The owner signs the
+clause and a config once; after that the clause decides what the account pays,
+what it holds back and when the rule closes. The node runs due payments, and
+anyone can submit an execute. There is one rule per account.
+
+`wallet.py` does not build these transactions; use the CLI group:
+
+```bash
+tau-testnet payment install --key alice --config-file rent.json --rule-file rent.tau
+tau-testnet payment execute --key agent --owner <alice> --version 1 --amount 500
+tau-testnet payment show <alice>
+```
+
+What the owner signs is the config (owner, eight party slots, triggers, period,
+first due time, hard end, refund slot, caps and the `o5` exemption mask) and the
+clause. The clause writes only `o30..o45` and reads only the fixed payment inputs.
+A payment goes to a declared slot, never to a raw address the clause invents.
+The refund slot and its exemption cannot change for the life of the rule, and an
+update is refused while the rule holds funds.
+
+A held lot is real balance the owner cannot spend. It appears as `held_balance`
+in `getaccountstate` and is released only by the rule, by `remove`, or by a
+close. A close or a remove refunds the remaining held balance to the refund
+slot.
+
+What the executor supplies is the owner, the current version, the requested
+amount, any open-slot keys and up to eight data words. The executor pays the
+transaction fee and is visible to the clause as `i12`. A stale version or a
+closed rule is refused. A refused run moves nothing but the transaction still
+pays its normal fee.
+
+The full ABI, the caps, the failure policy and the operator view are in
+[docs/payment_rules.md](docs/payment_rules.md) and
+[docs/payment_operator.md](docs/payment_operator.md).
 
 ## Examples
 
