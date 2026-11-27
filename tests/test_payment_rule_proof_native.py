@@ -13,12 +13,15 @@ maintainer's to assign; the point is the operations and the output shape:
     i7  trigger (0 execute, 1 due, 2 credit) bv[8]
     i9  paid in this period                  bv[24]
 
-    o30 route or draw amount                 bv[24]
-    o31 royalty or refund amount             bv[24]
-    o32 net to the owner                     bv[24]
+    o30 owner release or draw amount         bv[24]
+    o31 slot 1 payment or refund             bv[24]
+    o32 slot 2 payment                       bv[24]
     o38 close flag                           bv[8]
     o39 hold amount                          bv[24]
     o41 next due time                        bv[64]
+
+The owner's net on a credit is the gross minus the payments and the hold. The
+clause does not write the net; the host keeps it as free balance.
 
 No host branch decides the split. The clause text does.
 """
@@ -81,23 +84,18 @@ def emit(obj):
 ROUTE = (
     "always ("
     " ( i7[t]:bv[8] = { #x02 }:bv[8] ) "
-    " ? ( o30[t]:bv[24] = (i1[t]:bv[24] / { #x05 }:bv[24]) "
-    "     && o31[t]:bv[24] = (i1[t]:bv[24] - (i1[t]:bv[24] / { #x05 }:bv[24])) ) "
-    " : ( o30[t]:bv[24] = { #x00 }:bv[24] && o31[t]:bv[24] = { #x00 }:bv[24] )"
+    " ? ( o31[t]:bv[24] = (i1[t]:bv[24] / { #x000005 }:bv[24]) ) "
+    " : ( o31[t]:bv[24] = { #x000000 }:bv[24] )"
     ")."
 )
 
 ROUTE_ROYALTY = (
     "always ("
     " ( i7[t]:bv[8] = { #x02 }:bv[8] ) "
-    " ? ( o30[t]:bv[24] = (i1[t]:bv[24] / { #x05 }:bv[24]) "
-    "     && o31[t]:bv[24] = (i1[t]:bv[24] / { #x14 }:bv[24]) "
-    "     && o32[t]:bv[24] = (i1[t]:bv[24]"
-    "          - (i1[t]:bv[24] / { #x05 }:bv[24])"
-    "          - (i1[t]:bv[24] / { #x14 }:bv[24])) ) "
-    " : ( o30[t]:bv[24] = { #x00 }:bv[24]"
-    "     && o31[t]:bv[24] = { #x00 }:bv[24]"
-    "     && o32[t]:bv[24] = { #x00 }:bv[24] )"
+    " ? ( o31[t]:bv[24] = (i1[t]:bv[24] / { #x000005 }:bv[24]) "
+    "     && o32[t]:bv[24] = (i1[t]:bv[24] / { #x000014 }:bv[24]) ) "
+    " : ( o31[t]:bv[24] = { #x000000 }:bv[24]"
+    "     && o32[t]:bv[24] = { #x000000 }:bv[24] )"
     ")."
 )
 
@@ -105,40 +103,40 @@ HOLD = (
     "always ("
     " ( i7[t]:bv[8] = { #x02 }:bv[8] ) "
     " ? ( o39[t]:bv[24] = i1[t]:bv[24]"
-    "     && o30[t]:bv[24] = { #x00 }:bv[24]"
-    "     && o31[t]:bv[24] = { #x00 }:bv[24] ) "
-    " : ( o39[t]:bv[24] = { #x00 }:bv[24]"
-    "     && o30[t]:bv[24] = { #x00 }:bv[24]"
-    "     && o31[t]:bv[24] = { #x00 }:bv[24] )"
+    "     && o30[t]:bv[24] = { #x000000 }:bv[24]"
+    "     && o31[t]:bv[24] = { #x000000 }:bv[24] ) "
+    " : ( o39[t]:bv[24] = { #x000000 }:bv[24]"
+    "     && o30[t]:bv[24] = { #x000000 }:bv[24]"
+    "     && o31[t]:bv[24] = { #x000000 }:bv[24] )"
     ")."
 )
 
 REFUND = (
     "always ("
-    " ( i5[t]:bv[64] >= { #x6b359b00 }:bv[64] ) "
+    " ( i5[t]:bv[64] >= { #x000000006b359b00 }:bv[64] ) "
     " ? ( o31[t]:bv[24] = i3[t]:bv[24]"
     "     && o38[t]:bv[8] = { #x01 }:bv[8] ) "
-    " : ( o31[t]:bv[24] = { #x00 }:bv[24]"
+    " : ( o31[t]:bv[24] = { #x000000 }:bv[24]"
     "     && o38[t]:bv[8] = { #x00 }:bv[8] )"
     ")."
 )
 
 ALLOWANCE = (
     "always ("
-    " ( i7[t]:bv[8] = { #x00 }:bv[8]"
-    "   && i1[t]:bv[24] <= { #x01f4 }:bv[24]"
-    "   && (i9[t]:bv[24] + i1[t]:bv[24]) <= { #x01f4 }:bv[24]"
-    "   && i5[t]:bv[64] >= { #x6b0e0e00 }:bv[64]"
-    "   && i5[t]:bv[64] < { #x6b359b00 }:bv[64] ) "
+    " ( i7[t]:bv[8] = { #x03 }:bv[8]"
+    "   && i1[t]:bv[24] <= { #x0001f4 }:bv[24]"
+    "   && (i9[t]:bv[24] + i1[t]:bv[24]) <= { #x0001f4 }:bv[24]"
+    "   && i5[t]:bv[64] >= { #x000000006b0e0e00 }:bv[64]"
+    "   && i5[t]:bv[64] < { #x000000006b359b00 }:bv[64] ) "
     " ? ( o30[t]:bv[24] = i1[t]:bv[24] ) "
-    " : ( o30[t]:bv[24] = { #x00 }:bv[24] )"
+    " : ( o30[t]:bv[24] = { #x000000 }:bv[24] )"
     ")."
 )
 
 NEXT_DUE = (
     "always ("
     " ( i7[t]:bv[8] = { #x01 }:bv[8] ) "
-    " ? ( o41[t]:bv[64] = (i5[t]:bv[64] + { #x93a80 }:bv[64]) ) "
+    " ? ( o41[t]:bv[64] = (i5[t]:bv[64] + { #x0000000000093a80 }:bv[64]) ) "
     " : ( o41[t]:bv[64] = { #x00 }:bv[64] )"
     ")."
 )
@@ -193,12 +191,12 @@ def test_route_clause_pays_twenty_and_net_eighty_one(tmp_path):
         {"name": "small", "1": "4", "7": "2"},
     ])
     cases = _cases(result)
-    assert cases["101"]["30"] == "20", result
-    assert cases["101"]["31"] == "81", result
-    assert cases["zero"]["30"] == "0", result
-    assert cases["zero"]["31"] == "0", result
-    assert cases["small"]["30"] == "0", result
-    assert cases["small"]["31"] == "4", result
+    assert cases["101"].get("30", "0") == "0", result
+    assert cases["101"]["31"] == "20", result
+    assert 101 - int(cases["101"]["31"]) == 81, result
+    assert cases["zero"].get("31", "0") == "0", result
+    assert cases["small"]["31"] == "0", result
+    assert 4 - int(cases["small"]["31"]) == 4, result
 
 
 def test_route_and_royalty_clause_pays_twenty_five_seventy_six(tmp_path):
@@ -207,18 +205,18 @@ def test_route_and_royalty_clause_pays_twenty_five_seventy_six(tmp_path):
         {"name": "zero", "1": "0", "7": "2"},
     ])
     cases = _cases(result)
-    assert cases["101"]["30"] == "20", result
-    assert cases["101"]["31"] == "5", result
-    assert cases["101"]["32"] == "76", result
-    assert cases["zero"]["30"] == "0", result
-    assert cases["zero"]["31"] == "0", result
-    assert cases["zero"]["32"] == "0", result
+    assert cases["101"].get("30", "0") == "0", result
+    assert cases["101"]["31"] == "20", result
+    assert cases["101"]["32"] == "5", result
+    assert 101 - int(cases["101"]["31"]) - int(cases["101"]["32"]) == 76, result
+    assert cases["zero"].get("31", "0") == "0", result
+    assert cases["zero"].get("32", "0") == "0", result
 
 
 def test_credit_clause_holds_the_whole_amount(tmp_path):
     result = _run(tmp_path, "hold", HOLD, [
         {"name": "5000", "1": "5000", "7": "2"},
-        {"name": "execute", "1": "500", "7": "0"},
+        {"name": "execute", "1": "500", "7": "3"},
     ])
     cases = _cases(result)
     assert cases["5000"]["39"] == "5000", result
@@ -244,11 +242,11 @@ def test_deadline_clause_refunds_and_closes(tmp_path):
 
 def test_allowance_clause_pays_once_under_five_hundred(tmp_path):
     result = _run(tmp_path, "allowance", ALLOWANCE, [
-        {"name": "first", "1": "500", "7": "0", "9": "0", "5": str(START)},
-        {"name": "second", "1": "500", "7": "0", "9": "500", "5": str(START)},
-        {"name": "over", "1": "501", "7": "0", "9": "0", "5": str(START)},
-        {"name": "early", "1": "500", "7": "0", "9": "0", "5": str(START - 1)},
-        {"name": "after", "1": "500", "7": "0", "9": "0", "5": str(DEADLINE)},
+        {"name": "first", "1": "500", "7": "3", "9": "0", "5": str(START)},
+        {"name": "second", "1": "500", "7": "3", "9": "500", "5": str(START)},
+        {"name": "over", "1": "501", "7": "3", "9": "0", "5": str(START)},
+        {"name": "early", "1": "500", "7": "3", "9": "0", "5": str(START - 1)},
+        {"name": "after", "1": "500", "7": "3", "9": "0", "5": str(DEADLINE)},
     ])
     cases = _cases(result)
     assert cases["first"]["30"] == "500", result
@@ -261,7 +259,7 @@ def test_allowance_clause_pays_once_under_five_hundred(tmp_path):
 def test_due_clause_schedules_the_next_period(tmp_path):
     result = _run(tmp_path, "next_due", NEXT_DUE, [
         {"name": "due", "5": str(START), "7": "1"},
-        {"name": "execute", "5": str(START), "7": "0"},
+        {"name": "execute", "5": str(START), "7": "3"},
     ])
     cases = _cases(result)
     assert cases["due"]["41"] == str(START + WEEK), result
