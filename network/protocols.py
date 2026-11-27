@@ -22,6 +22,9 @@ TAU_GOSSIP_TOPIC_APPROVALS = "tau/approvals/1.0.0"
 # Retractable transfers get their own topic: parks are floods, while a retract
 # is deadline-sensitive and must not queue behind them.
 TAU_GOSSIP_TOPIC_RETRACTABLE = "tau/retractable/1.0.0"
+# Payment rules get their own topic: an install carries a clause and its
+# config, and a flood of installs must not crowd out coin-transfer gossip.
+TAU_GOSSIP_TOPIC_PAYMENTS = "tau/payments/1.0.0"
 TAU_GOSSIP_TOPIC_PEERS = "tau/peers/2.0.0"
 
 # Mempool & Edge Ingestion Limits
@@ -56,3 +59,9 @@ TAU_MEMPOOL_SNAPSHOT_MAX_APPROVAL_TXS = 32
 TAU_MAX_RETRACTABLE_TRANSFER_BYTES = 4096
 TAU_MAX_RETRACT_TRANSFER_BYTES = 4096
 TAU_MEMPOOL_SNAPSHOT_MAX_RETRACTABLE_TXS = 32
+# An install or update carries a clause of up to 8 KiB plus its config; an
+# execute carries keys and data words; remove and close carry an owner.
+TAU_MAX_PAYMENT_RULE_BYTES = 32768
+TAU_MAX_PAYMENT_EXECUTE_BYTES = 8192
+TAU_MAX_PAYMENT_ACTION_BYTES = 4096
+TAU_MEMPOOL_SNAPSHOT_MAX_PAYMENT_TXS = 32

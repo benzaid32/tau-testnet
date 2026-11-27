@@ -55,6 +55,22 @@ from .rule_offers import (
     parse_rule_offer_reject,
     clause_output_streams,
 )
+from .payment_rules import (
+    PAYMENT_RULE_TX_TYPES,
+    PaymentRuleError,
+    TX_TYPE_PAYMENT_CLOSE,
+    TX_TYPE_PAYMENT_EXECUTE,
+    TX_TYPE_PAYMENT_INSTALL,
+    TX_TYPE_PAYMENT_REMOVE,
+    TX_TYPE_PAYMENT_UPDATE,
+    TRIGGER_CREDIT,
+    TRIGGER_DUE,
+    TRIGGER_EXECUTE,
+    dry_run_rule,
+    parse_payment_execute,
+    parse_payment_owner,
+    parse_payment_rule_write,
+)
 
 # Transaction types that pay a fee. Governance types are exempt so validators
 # never need funds to govern; rule sharing is user-initiated and expensive, so
@@ -73,6 +89,7 @@ FEE_BEARING_TX_TYPES = frozenset(
     {"user_tx", TX_TYPE_APPROVAL_REQUEST, TX_TYPE_RETRACTABLE_TRANSFER,
      TX_TYPE_RULE_CHANGE_REQUEST}
     | set(RULE_OFFER_TX_TYPES)
+    | set(PAYMENT_RULE_TX_TYPES)
 )
 
 
@@ -88,8 +105,9 @@ _LIFECYCLE_TX_TYPES = frozenset(
     | set(RULE_OFFER_TX_TYPES)
     | set(APPROVAL_TX_TYPES)
     | set(RULE_CHANGE_TX_TYPES)
+    | set(PAYMENT_RULE_TX_TYPES)
 )
-from consensus.tx_checks import apply_tx_error
+from consensus.tx_checks import apply_tx_error, validate_bls_pubkey
 from consensus import bls
 from consensus.tx_signing import verify_tx_signature
 import tau_native
@@ -590,6 +608,8 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
         """
         tx_type = tx.get("tx_type", "user_tx")
         if tx_type in RULE_OFFER_TX_TYPES or tx_type == TX_TYPE_RULE_CHANGE_REQUEST:
+            return True
+        if tx_type in PAYMENT_RULE_TX_TYPES:
             return True
         return user_tx_carries_rule(tx)
 
@@ -1524,6 +1544,41 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                 )
             return lifecycle_mgr
 
+        def _held_balance(addr: Optional[str]) -> int:
+            """Held payment-rule balance for `addr`, tolerant of old lifecycles."""
+            if not addr:
+                return 0
+            book = getattr(lifecycle_mgr, "payment_rules", None)
+            if book is None:
+                return 0
+            try:
+                return int(book.held_total(addr))
+            except Exception:
+                return 0
+
+        def _payment_debit_inputs(owner: str, party: str, amount: int) -> dict:
+            """The transfer-shaped map a payment debit is judged on.
+
+            The owner's o5 clause is the same clause that gates a normal
+            transfer, so a payment rule must not become a way around it. The
+            due sweep runs outside the per-transaction loop and uses this
+            builder; the loop paths use `_transfer_input_map`.
+            """
+            values = {
+                1: str(amount),
+                2: _parent_bal(owner),
+                3: "{ #x" + str(owner) + " }:bv[384]",
+                4: "{ #x" + str(party) + " }:bv[384]",
+                12: "{ #x" + str(owner) + " }:bv[384]",
+            }
+            if cooldown_active:
+                values[16] = _since_last_transfer(owner)
+            slots = _approval_slot_values()
+            if slots:
+                values.update(slots)
+            values[5] = str(block_timestamp)
+            return values
+
         for i, tx in enumerate(transactions):
             # One branch per transaction. Its journal child, allocator child and
             # state delta resolve together; a rejection that already stepped the
@@ -1818,6 +1873,138 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                 values[5] = str(block_timestamp)
                 return values
 
+            def _payment_eval(clause, inputs):
+                """The payment pool's output map for one install sample or run."""
+                return sender_policy.evaluator("payment").outputs(
+                    clause,
+                    inputs,
+                    timeout=getattr(_session, "request_budget", None),
+                )
+
+            def _payment_policy(owner):
+                """(party, amount) -> allowed, from the owner's registered o5.
+
+                The payment rule debits the owner's free or held balance, so the
+                owner's policy must gate it exactly like a transfer. The map is
+                the same one a transfer uses, including the approval slots.
+                """
+                def _allowed(party, amount):
+                    clause = lifecycle_mgr.rule_offers.clause_for(
+                        owner, tau_defs.USER_POLICY_STREAM_INDEX
+                    )
+                    if not clause:
+                        return True
+                    blocked, _ = sender_policy.clause_blocks(
+                        clause,
+                        _transfer_input_map(
+                            owner, party, amount,
+                            slot_values=_approval_slot_values(),
+                        ),
+                        pool="apply",
+                        timeout=getattr(_session, "request_budget", None),
+                    )
+                    return not blocked
+                return _allowed
+
+            def _apply_payment_result(result, *, fee=0):
+                """Stage a committed run's balance moves on the tx overlay."""
+                owner = result.owner
+                third = sum(leg.amount for leg in result.payments)
+                if third:
+                    staged_writes[owner] = _read_bal(owner) - third
+                    for leg in result.payments:
+                        staged_writes[leg.party] = (
+                            _read_bal(leg.party) + leg.amount
+                        )
+                if result.refund and result.refund_party != owner:
+                    staged_writes[owner] = _read_bal(owner) - result.refund
+                    staged_writes[result.refund_party] = (
+                        _read_bal(result.refund_party) + result.refund
+                    )
+                if fee:
+                    payee = fee_beneficiary or proposer_pubkey
+                    if payee:
+                        staged_writes[owner] = _read_bal(owner) - fee
+                        staged_writes[payee] = _read_bal(payee) + fee
+
+            def _note_payment(context, result):
+                third = sum(leg.amount for leg in result.payments)
+                paid = third + result.owner_release
+                gross = int(result.inputs.get("i1") or 0)
+                tx_receipt.setdefault("payment_runs", []).append({
+                    "context": context,
+                    "owner": result.owner,
+                    "trigger": result.trigger,
+                    "version": result.rule.version,
+                    "gross": gross,
+                    "payments": [
+                        {"slot": leg.slot, "party": leg.party,
+                         "amount": leg.amount}
+                        for leg in result.payments
+                    ],
+                    "owner_release": result.owner_release,
+                    "hold_added": result.hold_added,
+                    "hold_release_at": result.hold_release_at,
+                    "refund": result.refund,
+                    "refund_party": result.refund_party,
+                    "fee": result.fee,
+                    "paid": paid,
+                    "net": result.free_delta,
+                    "paid_this_period": result.paid_this_period,
+                    "paid_total": result.paid_total,
+                    "occurrences": result.occurrences,
+                    "next_due": result.next_due,
+                    "status": result.status,
+                })
+                tx_receipt["logs"].append(
+                    "Payment rule %s: gross=%s paid=%s held=%s net=%s fee=%s"
+                    % (context, gross, paid, result.hold_added,
+                       result.free_delta, result.fee)
+                )
+
+            def _credit_payment_rule(recipient, sender_key, amount):
+                """Run the recipient's credit rule inside the credit's apply.
+
+                A refusal refuses the whole credit: the design does not let a
+                payer push money past the recipient's rule. Returns False and
+                marks the transaction rejected in that case.
+                """
+                nonlocal accepted_in_block, hard_reject, execution_success
+                payments = lifecycle_mgr.payment_rules
+                rule = payments.get(recipient)
+                if rule is None or rule.closed:
+                    return True
+                if not (rule.config.triggers & TRIGGER_CREDIT):
+                    return True
+                now = int(block_timestamp or 0)
+                if now >= rule.config.hard_end:
+                    return True
+                held = payments.held_total(recipient)
+                free_before = (staged_writes[recipient] - amount) - held
+                try:
+                    result = payments.run(
+                        recipient, 2,
+                        amount=amount,
+                        sender=sender_key,
+                        now=now,
+                        height=int(block_height or 0),
+                        free_balance=free_before,
+                        evaluate=_payment_eval,
+                        o5=None,
+                    )
+                except PaymentRuleError as exc:
+                    accepted_in_block = False
+                    hard_reject = True
+                    execution_success = False
+                    tx_receipt["reason"] = "payment_credit_refused"
+                    tx_receipt["logs"].append(
+                        f"Payment rule refused the credit: {exc}"
+                    )
+                    return False
+                _apply_payment_result(result)
+                _note_payment("credit", result)
+                return True
+
             def _measure_parked_transfer(from_addr, to_addr, amount, overrides,
                                          slot_values):
                 """One Tau step for a parked transfer: (policy_allows, fee).
@@ -2001,20 +2188,27 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                             return False
 
                     current_from = _read_bal(from_addr)
-                    if current_from < amount:
+                    held_from = _held_balance(from_addr)
+                    free_from = current_from - held_from
+                    if free_from < amount:
                         logger.error(
-                            "Insufficient funds for %s to send %s. Has: %s.",
-                            from_addr[:10], amount, current_from,
+                            "Insufficient free funds for %s to send %s. Has: %s held: %s.",
+                            from_addr[:10], amount, current_from, held_from,
                         )
                         if not replay_mode:
                             accepted_in_block = False
                             hard_reject = True
                         execution_success = False
-                        tx_receipt["logs"].append("Transfer balance state failed (insufficient)")
+                        tx_receipt["logs"].append(
+                            "Transfer balance state failed (insufficient free)"
+                        )
                         return False
                     staged_writes[from_addr] = current_from - amount
                     if not escrow:
                         staged_writes[to_addr] = _read_bal(to_addr) + amount
+                        if to_addr != from_addr:
+                            if not _credit_payment_rule(to_addr, from_addr, amount):
+                                return False
                 except FeeRuleError:
                     raise
                 except Exception as e:
@@ -2557,6 +2751,221 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                                         + vote.request_id_hex
                                     )
 
+            elif tx_type in PAYMENT_RULE_TX_TYPES:
+                # The whole payment program is one lifecycle object. These
+                # branches are the only writers; the run path is shared by
+                # execute and the due sweep below.
+                payments = lifecycle_mgr.payment_rules
+                now = int(block_timestamp or 0)
+                height_now = int(block_height or 0)
+
+                def _refuse_payment(detail, *, hard=False,
+                                    reason="payment_rule_refused"):
+                    nonlocal accepted_in_block, hard_reject, execution_success
+                    accepted_in_block = False
+                    hard_reject = hard
+                    execution_success = False
+                    tx_receipt["reason"] = reason
+                    tx_receipt["logs"].append(
+                        f"Payment rule ignored ({detail})"
+                    )
+
+                if tx_type in (TX_TYPE_PAYMENT_INSTALL,
+                               TX_TYPE_PAYMENT_UPDATE):
+                    try:
+                        write = parse_payment_rule_write(tx)
+                    except PaymentRuleError as exc:
+                        _refuse_payment(str(exc),
+                                        reason="payment_rule_invalid")
+                    else:
+                        owner = write.config.owner
+                        if (not isinstance(sender, str)
+                                or sender.lower() != owner):
+                            _refuse_payment(
+                                "the owner must be the transaction sender",
+                                reason="payment_rule_invalid",
+                            )
+                        else:
+                            key_error = None
+                            for slot, key in enumerate(write.config.parties):
+                                if not key:
+                                    continue
+                                err = validate_bls_pubkey(
+                                    key, f"payment parties[{slot}]")
+                                if err:
+                                    key_error = err
+                                    break
+                            if key_error:
+                                _refuse_payment(
+                                    key_error, reason="payment_rule_invalid")
+                            else:
+                                warnings = []
+
+                                def _validate_rule(rule):
+                                    try:
+                                        builds, build_error = (
+                                            sender_policy.clause_builds(
+                                                rule.clause, pool="payment",
+                                                timeout=getattr(
+                                                    _session,
+                                                    "request_budget", None),
+                                            )
+                                        )
+                                    except Exception as exc:
+                                        raise PaymentRuleError(
+                                            "rule_not_applied", str(exc)
+                                        ) from exc
+                                    if not builds:
+                                        raise PaymentRuleError(
+                                            "rule_not_applied", build_error)
+                                    warning = dry_run_rule(
+                                        rule, now=now, height=height_now,
+                                        evaluate=_payment_eval,
+                                    )
+                                    if warning:
+                                        warnings.append(warning)
+
+                                try:
+                                    existing = payments.get(owner)
+                                    if (tx_type == TX_TYPE_PAYMENT_INSTALL
+                                            and existing is None):
+                                        made = payments.install(
+                                            write.config, write.rule_text,
+                                            now=now, height=height_now,
+                                            validate=_validate_rule,
+                                        )
+                                        action = "installed"
+                                    else:
+                                        # A second install is an update of the
+                                        # same rule, never a second object.
+                                        made = payments.update(
+                                            owner, write.config,
+                                            write.rule_text,
+                                            now=now, height=height_now,
+                                            validate=_validate_rule,
+                                        )
+                                        action = "updated"
+                                except PaymentRuleError as exc:
+                                    # A clause that does not build, or a sample
+                                    # the host refuses, is a consensus failure:
+                                    # the block is invalid. State races are a
+                                    # no-op transaction instead.
+                                    hard = exc.reason in (
+                                        "rule_not_applied",
+                                        "rule_validation_failed",
+                                        "rule_eval_failed",
+                                        "rule_out_of_bounds",
+                                    )
+                                    _refuse_payment(str(exc), hard=hard)
+                                else:
+                                    tx_receipt["logs"].append(
+                                        "Payment rule %s: %s v%s"
+                                        % (action, owner, made.version)
+                                    )
+                                    for warning in warnings:
+                                        tx_receipt["logs"].append(
+                                            "Payment rule warning: " + warning
+                                        )
+
+                elif tx_type == TX_TYPE_PAYMENT_REMOVE:
+                    try:
+                        owner = parse_payment_owner(tx)
+                    except PaymentRuleError as exc:
+                        _refuse_payment(str(exc),
+                                        reason="payment_rule_invalid")
+                    else:
+                        if (not isinstance(sender, str)
+                                or sender.lower() != owner):
+                            _refuse_payment(
+                                "only the owner may remove the rule",
+                                reason="payment_rule_invalid",
+                            )
+                        else:
+                            try:
+                                result = payments.remove(
+                                    owner, now=now, height=height_now,
+                                    o5=_payment_policy(owner),
+                                )
+                            except PaymentRuleError as exc:
+                                _refuse_payment(str(exc))
+                            else:
+                                _apply_payment_result(result)
+                                _note_payment("remove", result)
+
+                elif tx_type == TX_TYPE_PAYMENT_CLOSE:
+                    try:
+                        owner = parse_payment_owner(tx)
+                    except PaymentRuleError as exc:
+                        _refuse_payment(str(exc),
+                                        reason="payment_rule_invalid")
+                    else:
+                        try:
+                            result = payments.close(
+                                owner, now=now, height=height_now,
+                                o5=_payment_policy(owner),
+                            )
+                        except PaymentRuleError as exc:
+                            _refuse_payment(str(exc))
+                        else:
+                            _apply_payment_result(result)
+                            _note_payment("close", result)
+
+                elif tx_type == TX_TYPE_PAYMENT_EXECUTE:
+                    try:
+                        request = parse_payment_execute(tx)
+                    except PaymentRuleError as exc:
+                        _refuse_payment(str(exc),
+                                        reason="payment_rule_invalid")
+                    else:
+                        rule = payments.get(request.owner)
+                        reason = None
+                        if rule is None:
+                            reason = "no payment rule for this owner"
+                        elif rule.closed:
+                            reason = "the rule is closed"
+                        elif request.version != rule.version:
+                            reason = (
+                                f"stale version {request.version}, "
+                                f"current {rule.version}"
+                            )
+                        elif not (rule.config.triggers & TRIGGER_EXECUTE):
+                            reason = "the execute trigger is disabled"
+                        elif now >= rule.config.hard_end:
+                            reason = "hard_end passed"
+                        if reason is not None:
+                            # A failed execute moves nothing. The transaction
+                            # stands and its normal fee is still charged.
+                            execution_success = False
+                            tx_receipt["logs"].append(
+                                f"Payment execute refused ({reason})"
+                            )
+                        else:
+                            free = _read_bal(request.owner) - _held_balance(
+                                request.owner)
+                            try:
+                                result = payments.run(
+                                    request.owner, 3,
+                                    amount=request.amount,
+                                    executor=sender or "",
+                                    expected_version=request.version,
+                                    open_keys=request.open_keys,
+                                    executor_data=request.executor_data,
+                                    now=now, height=height_now,
+                                    free_balance=free,
+                                    evaluate=_payment_eval,
+                                    o5=_payment_policy(request.owner),
+                                )
+                            except PaymentRuleError as exc:
+                                # The design: a run that fails moves nothing,
+                                # and the transaction fee is still charged.
+                                execution_success = False
+                                tx_receipt["logs"].append(
+                                    f"Payment execute run refused ({exc})"
+                                )
+                            else:
+                                _apply_payment_result(result)
+                                _note_payment("execute", result)
+
             elif tx_type in RETRACTABLE_TX_TYPES:
                 # Nothing here reads nested `payload` or `operations`: only root
                 # fields are signed, so anything else is unsigned data.
@@ -3000,13 +3409,19 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                                         # Use isolated balance tracking
                                         current_from = _balance_of(from_addr)
 
-                                        if current_from < amount:
-                                            logger.error("Insufficient funds for %s to send %s. Has: %s.", from_addr[:10], amount, current_from)
+                                        held_from = _held_balance(from_addr)
+                                        if current_from - held_from < amount:
+                                            logger.error(
+                                                "Insufficient free funds for %s to send %s. Has: %s held: %s.",
+                                                from_addr[:10], amount, current_from, held_from,
+                                            )
                                             if not replay_mode:
                                                 accepted_in_block = False
                                                 hard_reject = True
                                             execution_success = False
-                                            tx_receipt["logs"].append("Transfer balance state failed (insufficient)")
+                                            tx_receipt["logs"].append(
+                                                "Transfer balance state failed (insufficient free)"
+                                            )
                                             break
                                             
                                         current_to = _balance_of(to_addr)
@@ -3130,11 +3545,13 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                     # admission's get_balance does, so a rule-only tx from a new
                     # account pays its fee from the grant.
                     sender_bal = _read_bal(sender) if sender else 0
-                    if sender is None or sender_bal < total_fee:
+                    sender_held = _held_balance(sender) if sender else 0
+                    sender_free = sender_bal - sender_held
+                    if sender is None or sender_free < total_fee:
                         if replay_mode:
                             logger.error(
-                                "Replay: tx %s sender cannot cover fee %s (has %s); fee skipped.",
-                                tx_id, total_fee, sender_bal,
+                                "Replay: tx %s sender cannot cover fee %s (has %s, held %s); fee skipped.",
+                                tx_id, total_fee, sender_bal, sender_held,
                             )
                             tx_receipt["logs"].append("Replay: insufficient balance for fee; fee skipped")
                         else:
@@ -3143,7 +3560,7 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                             execution_success = False
                             tx_receipt["reason"] = "insufficient_funds_for_fee"
                             tx_receipt["logs"].append(
-                                f"Insufficient balance for fee: need {total_fee}, have {sender_bal}"
+                                f"Insufficient free balance for fee: need {total_fee}, have {sender_free}"
                             )
                     else:
                         # Governance may route the levy to a named account
@@ -3157,7 +3574,7 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                         # reads the already-deducted value. That now covers three
                         # cases, not two: sender == proposer, sender ==
                         # beneficiary, and beneficiary == proposer.
-                        staged_writes[sender] = sender_bal - total_fee
+                        staged_writes[sender] = sender_free - total_fee + sender_held
                         staged_writes[beneficiary] = _read_bal(beneficiary) + total_fee
                         tx_receipt["fee_charged"] = total_fee
                         tx_receipt["logs"].append(
@@ -3308,6 +3725,123 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                     rejected_receipt["fee_charged"] = 0
                 receipts[tx_id] = rejected_receipt
                 logger.error("TX REJECTED during apply: %s", tx_receipt["logs"])
+
+        # --- Payment rule due sweep -------------------------------------
+        # After every transaction: the block order decides races, and a credit
+        # that lands in this block is available to the owner's due run. At most
+        # 16 rules run; the rest stay due and carry to the next block. A failed
+        # run moves nothing and leaves the due point open, so it retries.
+        payment_book = getattr(_block_lifecycle, "payment_rules", None)
+        if (payment_book is not None and target_balances is not None
+                and block_timestamp is not None and block_height is not None):
+            now = int(block_timestamp)
+            height_now = int(block_height)
+
+            def _due_eval(clause, inputs):
+                return sender_policy.evaluator("payment").outputs(
+                    clause,
+                    inputs,
+                    timeout=getattr(_session, "request_budget", None),
+                )
+
+            def _due_policy(owner):
+                def _allowed(party, amount):
+                    clause = _block_lifecycle.rule_offers.clause_for(
+                        owner, tau_defs.USER_POLICY_STREAM_INDEX
+                    )
+                    if not clause:
+                        return True
+                    blocked, _ = sender_policy.clause_blocks(
+                        clause,
+                        _payment_debit_inputs(owner, party, amount),
+                        pool="apply",
+                        timeout=getattr(_session, "request_budget", None),
+                    )
+                    return not blocked
+                return _allowed
+
+            def _due_fee(owner, refund_party):
+                inputs = _payment_debit_inputs(owner, refund_party, 0)
+                if not _session.ready(timeout=5):
+                    if replay_mode:
+                        # Same concession the transfer path makes: a Tau-less
+                        # replay cannot know the fee. The state-hash invariant
+                        # catches a divergence.
+                        return 0
+                    raise FeeRuleError(
+                        f"Tau unavailable pricing the due run for {owner[:10]}"
+                    )
+                with tau_manager.tau_comm_lock:
+                    outputs = _session.evaluate(
+                        inputs, multi=True, apply_rules_update=False,
+                    )
+                return fees.parse_consensus_fee(
+                    outputs.get(tau_defs.CONSENSUS_FEE_STREAM_INDEX),
+                    context=f"payment due {owner[:10]}",
+                )
+
+            for owner in payment_book.due_owners(now)[:16]:
+                rule = payment_book.get(owner)
+                if rule is None or rule.closed:
+                    continue
+                held = payment_book.held_total(owner)
+                free = int(target_balances.get(owner, 0)) - held
+                if free < 0:
+                    logger.error(
+                        "Payment rule %s holds %s but has %s; due run skipped.",
+                        owner[:10], held, target_balances.get(owner, 0),
+                    )
+                    continue
+                refund_party = (
+                    rule.config.parties[rule.config.refund_slot] or ""
+                )
+                fee = _due_fee(owner, refund_party)
+                try:
+                    result = payment_book.run(
+                        owner, TRIGGER_DUE,
+                        now=now, height=height_now,
+                        free_balance=free,
+                        evaluate=_due_eval,
+                        o5=_due_policy(owner),
+                        fee=fee,
+                    )
+                except PaymentRuleError as exc:
+                    logger.info(
+                        "Payment due run skipped for %s: %s", owner[:10], exc
+                    )
+                    continue
+
+                third = sum(leg.amount for leg in result.payments)
+                if third:
+                    target_balances[owner] = (
+                        target_balances.get(owner, 0) - third
+                    )
+                    for leg in result.payments:
+                        target_balances[leg.party] = (
+                            target_balances.get(leg.party, 0) + leg.amount
+                        )
+                if result.refund and result.refund_party != owner:
+                    target_balances[owner] = (
+                        target_balances.get(owner, 0) - result.refund
+                    )
+                    target_balances[result.refund_party] = (
+                        target_balances.get(result.refund_party, 0)
+                        + result.refund
+                    )
+                if fee:
+                    payee = fee_beneficiary or proposer_pubkey
+                    if payee:
+                        target_balances[owner] = (
+                            target_balances.get(owner, 0) - fee
+                        )
+                        target_balances[payee] = (
+                            target_balances.get(payee, 0) + fee
+                        )
+                logger.info(
+                    "Payment due run %s: paid=%s held=%s next_due=%s fee=%s",
+                    owner[:10], third + result.owner_release,
+                    result.hold_added, result.next_due, fee,
+                )
 
         # Create new snapshot
         new_snapshot = TauStateSnapshot(

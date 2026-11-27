@@ -177,6 +177,40 @@ class TipAdmissionView:
             row = cur.fetchone()
         return row[0] if row else None
 
+    # --- Payment rules ----------------------------------------------------
+    #
+    # The canonical lifecycle manager is swapped on every committed block, so
+    # reading it is a consistent tip view. Apply mutates a fork, never this
+    # object, which is why admission can read it without copying.
+
+    def payment_rule(self, owner: str) -> Optional[dict]:
+        """The open or closed rule for an owner at the canonical tip, or None."""
+        lm = getattr(chain_state, "_lifecycle_manager", None)
+        if lm is None:
+            return None
+        try:
+            rule = lm.payment_rules.get(owner)
+        except Exception:
+            return None
+        if rule is None:
+            return None
+        return {
+            "owner": rule.config.owner,
+            "version": rule.version,
+            "config": rule.config,
+            "closed": bool(rule.closed),
+            "next_due": int(rule.next_due),
+            "held": int(lm.payment_rules.held_total(rule.config.owner)),
+            "triggers": int(rule.config.triggers),
+            "open_slots": int(rule.config.open_slots),
+            "hard_end": int(rule.config.hard_end),
+            "installed_at": int(rule.installed_at),
+        }
+
+    def payment_rule_version(self, owner: str) -> Optional[int]:
+        rule = self.payment_rule(owner)
+        return None if rule is None else int(rule["version"])
+
     # --- Co-signature approvals -------------------------------------------
     #
     # Request and vote rows come from the persisted tables, as rule sharing

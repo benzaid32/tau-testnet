@@ -68,6 +68,19 @@ from consensus.retractable import (
     parse_retractable_transfer,
     validate_park_shape,
 )
+from consensus.payment_rules import (
+    PAYMENT_OUTPUT_STREAMS,
+    PaymentRuleError,
+    TX_TYPE_PAYMENT_CLOSE,
+    TX_TYPE_PAYMENT_EXECUTE,
+    TX_TYPE_PAYMENT_INSTALL,
+    TX_TYPE_PAYMENT_REMOVE,
+    TX_TYPE_PAYMENT_UPDATE,
+    parse_payment_execute,
+    parse_payment_owner,
+    parse_payment_rule_write,
+    validate_payment_rule_text,
+)
 from consensus.tx_checks import check_transfer, validate_bls_pubkey
 from consensus.governance import (
     normalize_validator_delta,
@@ -142,8 +155,12 @@ def _streams_referenced(rule_text: str, tokens) -> List[str]:
 
 # o0 is the revision ack and o1-o4 the builtin transfer verdicts; a user rule
 # writing one displaces the builtin for every sender. o8 stays open: it is the
-# user custom-fee lane.
-CONSENSUS_OWNED_OUTPUT_STREAMS = ("o0", "o1", "o2", "o3", "o4", "o6", "o7", "o9")
+# user custom-fee lane. o30-o45 are the payment-rule map: a user rule that
+# writes one would pay from an account it does not own.
+CONSENSUS_OWNED_OUTPUT_STREAMS = (
+    "o0", "o1", "o2", "o3", "o4", "o6", "o7", "o9",
+    *[f"o{stream}" for stream in sorted(PAYMENT_OUTPUT_STREAMS)],
+)
 
 
 def screen_reserved_rule_outputs(rule_text: str) -> Optional[str]:
@@ -1757,6 +1774,167 @@ def validate_expire_at_height(payload: Dict, tip_view: TipAdmissionView) -> Opti
     return None
 
 
+# --- Payment rule admission ------------------------------------------------
+#
+# These checks are cheap and deterministic. The real block time and the real
+# source balance are judged at apply: a mempool tip can be a block old, so a
+# verdict here is a guess the apply is allowed to overturn.
+
+def _payment_admission_error(exc: PaymentRuleError) -> AdmissionResult:
+    return format_error(str(exc), code=exc.reason or "TX_REJECTED")
+
+
+def _payment_tip_now(tip_view: TipAdmissionView) -> int:
+    try:
+        return int(tip_view.next_block_timestamp)
+    except Exception:
+        return 0
+
+
+def validate_payment_rule_write_payload(
+    tx: Dict, tip_view: TipAdmissionView, *, update: bool
+) -> AdmissionResult:
+    """Install or update: the owner signs the config and the clause."""
+    sender = tx.get("sender_pubkey")
+    if not isinstance(sender, str) or not sender:
+        return format_error("A payment rule needs a sender_pubkey.")
+    try:
+        write = parse_payment_rule_write(tx)
+    except PaymentRuleError as exc:
+        return _payment_admission_error(exc)
+
+    owner = write.config.owner
+    if sender.lower() != owner:
+        return format_error("The payment rule owner must be the transaction sender.")
+
+    existing = tip_view.payment_rule(owner)
+    now = _payment_tip_now(tip_view)
+    installed_at = existing["installed_at"] if (update and existing) else None
+    try:
+        # The manager's normalizer is the one source of static bounds. Apply
+        # runs it again with the real block time and the real old rule.
+        from consensus.payment_rules import _normalize_config
+
+        config = _normalize_config(write.config, now, installed_at=installed_at)
+        validate_payment_rule_text(write.rule_text, config)
+    except PaymentRuleError as exc:
+        return _payment_admission_error(exc)
+
+    if update:
+        if existing is None:
+            return format_error("No payment rule to update.", code="rule_not_found")
+        if existing["closed"]:
+            return format_error("The payment rule is closed.", code="rule_closed")
+        if existing["held"]:
+            return format_error(
+                "An update is refused while the rule holds funds.",
+                code="rule_has_hold",
+            )
+        old = existing["config"]
+        if old.refund_slot != config.refund_slot:
+            return format_error("The refund slot is fixed.", code="refund_slot_locked")
+        if old.parties[old.refund_slot] != config.parties[config.refund_slot]:
+            return format_error(
+                "The refund party is fixed.", code="refund_party_locked"
+            )
+        refund_bit = 1 << old.refund_slot
+        if (config.o5_exempt ^ old.o5_exempt) & refund_bit:
+            return format_error(
+                "The refund slot's o5 exemption is fixed.",
+                code="refund_exempt_locked",
+            )
+    else:
+        if existing is not None:
+            return format_error(
+                "One payment rule per account. Use update.", code="rule_exists"
+            )
+
+    return success({"owner": owner, "action": "update" if update else "install"})
+
+
+def validate_payment_execute_payload(
+    tx: Dict, tip_view: TipAdmissionView
+) -> AdmissionResult:
+    """Anyone signs an execute for an existing version of an open rule."""
+    try:
+        request = parse_payment_execute(tx)
+    except PaymentRuleError as exc:
+        return _payment_admission_error(exc)
+
+    existing = tip_view.payment_rule(request.owner)
+    if existing is None:
+        return format_error(
+            "No payment rule for this owner.", code="rule_not_found"
+        )
+    if existing["closed"]:
+        return format_error("The payment rule is closed.", code="rule_closed")
+    if request.version != existing["version"]:
+        return format_error(
+            f"The execute was built for version {request.version}, "
+            f"the current version is {existing['version']}.",
+            code="stale_version",
+        )
+    if not (existing["triggers"] & 4):
+        return format_error(
+            "The execute trigger is disabled.", code="trigger_disabled"
+        )
+    if _payment_tip_now(tip_view) >= existing["hard_end"]:
+        return format_error("hard_end passed; close the rule.", code="rule_closed")
+
+    open_slots = int(existing["open_slots"])
+    for slot, key in request.open_keys.items():
+        if not (open_slots & (1 << slot)):
+            return format_error(
+                f"Slot {slot} is not open.", code="open_slot_not_open"
+            )
+        if key == request.owner:
+            return format_error(
+                "The open key must not be the owner.", code="config_invalid"
+            )
+
+    return success({"owner": request.owner, "version": request.version})
+
+
+def validate_payment_remove_payload(
+    tx: Dict, tip_view: TipAdmissionView
+) -> AdmissionResult:
+    """Only the owner removes, and the held balance follows the fixed refund."""
+    sender = tx.get("sender_pubkey")
+    try:
+        owner = parse_payment_owner(tx)
+    except PaymentRuleError as exc:
+        return _payment_admission_error(exc)
+    if not isinstance(sender, str) or sender.lower() != owner:
+        return format_error(
+            "Only the owner may remove a payment rule.", code="NOT_OWNER"
+        )
+    if tip_view.payment_rule(owner) is None:
+        return format_error(
+            "No payment rule for this owner.", code="rule_not_found"
+        )
+    return success({"owner": owner})
+
+
+def validate_payment_close_payload(
+    tx: Dict, tip_view: TipAdmissionView
+) -> AdmissionResult:
+    """The permissionless close is available only at or after hard_end."""
+    try:
+        owner = parse_payment_owner(tx)
+    except PaymentRuleError as exc:
+        return _payment_admission_error(exc)
+    existing = tip_view.payment_rule(owner)
+    if existing is None:
+        return format_error(
+            "No payment rule for this owner.", code="rule_not_found"
+        )
+    if _payment_tip_now(tip_view) < existing["hard_end"]:
+        return format_error(
+            "The permissionless close waits for hard_end.", code="not_hard_end"
+        )
+    return success({"owner": owner})
+
+
 def validate_mempool_admission(
     payload: Dict, tip_view: TipAdmissionView, *, compile_rules: bool = True
 ) -> AdmissionResult:
@@ -1822,6 +2000,21 @@ def validate_mempool_admission(
 
     elif tx_type == TX_TYPE_RETRACT_TRANSFER:
          return validate_retract_transfer_payload(payload, tip_view)
+
+    elif tx_type == TX_TYPE_PAYMENT_INSTALL:
+         return validate_payment_rule_write_payload(payload, tip_view, update=False)
+
+    elif tx_type == TX_TYPE_PAYMENT_UPDATE:
+         return validate_payment_rule_write_payload(payload, tip_view, update=True)
+
+    elif tx_type == TX_TYPE_PAYMENT_REMOVE:
+         return validate_payment_remove_payload(payload, tip_view)
+
+    elif tx_type == TX_TYPE_PAYMENT_EXECUTE:
+         return validate_payment_execute_payload(payload, tip_view)
+
+    elif tx_type == TX_TYPE_PAYMENT_CLOSE:
+         return validate_payment_close_payload(payload, tip_view)
 
     else:
          return format_error(f"Unknown or unsupported tx_type exclusively restricted natively: {tx_type}")

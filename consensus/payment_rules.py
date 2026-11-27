@@ -72,6 +72,33 @@ PAYMENT_INPUT_STREAMS = frozenset(
     list(range(1, 23)) + list(range(30, 38)) + list(range(40, 48))
 )
 
+# --- Transaction types -------------------------------------------------------
+#
+# One owner rule per account. The owner signs install, update and remove.
+# Anyone signs execute and close, and pays that transaction's normal fee.
+# The names are part of the wire format: changing one is a hard fork.
+
+TX_TYPE_PAYMENT_INSTALL = "payment_install"
+TX_TYPE_PAYMENT_UPDATE = "payment_update"
+TX_TYPE_PAYMENT_REMOVE = "payment_remove"
+TX_TYPE_PAYMENT_EXECUTE = "payment_execute"
+TX_TYPE_PAYMENT_CLOSE = "payment_close"
+
+PAYMENT_RULE_TX_TYPES = frozenset({
+    TX_TYPE_PAYMENT_INSTALL,
+    TX_TYPE_PAYMENT_UPDATE,
+    TX_TYPE_PAYMENT_REMOVE,
+    TX_TYPE_PAYMENT_EXECUTE,
+    TX_TYPE_PAYMENT_CLOSE,
+})
+PAYMENT_OWNER_TX_TYPES = frozenset({
+    TX_TYPE_PAYMENT_INSTALL,
+    TX_TYPE_PAYMENT_UPDATE,
+    TX_TYPE_PAYMENT_REMOVE,
+})
+
+MAX_EXECUTOR_WORDS = 8
+
 _INPUT_READ_RE = re.compile(r"(?<![A-Za-z0-9_])i(\d+)\s*\[")
 _HEX_RE = re.compile(r"#x([0-9a-fA-F]+)")
 _BIN_RE = re.compile(r"#b([01]+)")
@@ -203,6 +230,193 @@ def _require_key(value: Any, name: str) -> str:
         return normalize_acceptor_pubkey(value)
     except RuleOfferShapeError as exc:
         raise PaymentRuleError("config_invalid", f"{name}: {exc}") from exc
+
+
+# --- Wire parsers -----------------------------------------------------------
+#
+# These are the only readers of a payment transaction payload. Admission and
+# apply both call them, so a field that is accepted at admission is the same
+# field the engine applies. The signed preimage lists the same field names in
+# consensus/tx_signing.py; a field absent there is not signed.
+
+_CONFIG_FIELDS = (
+    "owner",
+    "parties",
+    "open_slots",
+    "triggers",
+    "period_kind",
+    "period_seconds",
+    "first_due_at",
+    "hard_end",
+    "refund_slot",
+    "max_per_run",
+    "max_total",
+    "max_occurrences",
+    "max_fee_per_run",
+    "o5_exempt",
+)
+_REQUIRED_CONFIG_FIELDS = tuple(
+    name for name in _CONFIG_FIELDS if name not in ("period_seconds", "o5_exempt")
+)
+
+
+def parse_payment_config(raw: Any) -> PaymentConfig:
+    """Build the signed config from its JSON object form.
+
+    The object form is the wire form. The dataclass is the apply form. Both
+    sides use this one parser, so a spelling difference cannot make admission
+    accept a config that apply reads another way.
+    """
+    if not isinstance(raw, Mapping):
+        raise PaymentRuleError("config_invalid", "config must be an object")
+    missing = [name for name in _REQUIRED_CONFIG_FIELDS if name not in raw]
+    if missing:
+        raise PaymentRuleError(
+            "config_invalid", "config is missing: " + ", ".join(missing)
+        )
+    unknown = sorted(set(raw) - set(_CONFIG_FIELDS))
+    if unknown:
+        raise PaymentRuleError(
+            "config_invalid", "config has unknown fields: " + ", ".join(unknown)
+        )
+
+    owner_raw = raw["owner"]
+    if not isinstance(owner_raw, str):
+        raise PaymentRuleError("config_invalid", "owner must be a hex key")
+    owner = _require_key(owner_raw, "owner")
+
+    parties_raw = raw["parties"]
+    if not isinstance(parties_raw, (list, tuple)) or len(parties_raw) != MAX_PARTIES:
+        raise PaymentRuleError(
+            "config_invalid", f"parties must have {MAX_PARTIES} entries"
+        )
+    open_slots = _require_int(raw["open_slots"], "open_slots", maximum=0xFF)
+    parties: List[str] = []
+    for slot, value in enumerate(parties_raw):
+        if value is None:
+            value = ""
+        if not isinstance(value, str):
+            raise PaymentRuleError(
+                "config_invalid", f"parties[{slot}] must be a hex key or empty"
+            )
+        if open_slots & (1 << slot):
+            if value:
+                raise PaymentRuleError(
+                    "config_invalid", f"open slot {slot} must have no key"
+                )
+            parties.append("")
+        elif value:
+            parties.append(_require_key(value, f"parties[{slot}]"))
+        else:
+            parties.append("")
+
+    period_kind = raw["period_kind"]
+    if not isinstance(period_kind, str):
+        raise PaymentRuleError("config_invalid", "period_kind must be a string")
+
+    return PaymentConfig(
+        owner=owner,
+        parties=tuple(parties),
+        open_slots=open_slots,
+        triggers=_require_int(raw["triggers"], "triggers", minimum=1, maximum=7),
+        period_kind=period_kind,
+        period_seconds=_require_int(
+            raw.get("period_seconds", 0),
+            "period_seconds",
+            maximum=MAX_PERIOD_SECONDS,
+        ),
+        first_due_at=_require_int(raw["first_due_at"], "first_due_at"),
+        hard_end=_require_int(raw["hard_end"], "hard_end"),
+        refund_slot=_require_int(raw["refund_slot"], "refund_slot", maximum=7),
+        max_per_run=_require_int(raw["max_per_run"], "max_per_run"),
+        max_total=_require_int(raw["max_total"], "max_total"),
+        max_occurrences=_require_int(
+            raw["max_occurrences"], "max_occurrences", maximum=MAX_OCCURRENCES
+        ),
+        max_fee_per_run=_require_int(raw["max_fee_per_run"], "max_fee_per_run"),
+        o5_exempt=_require_int(raw.get("o5_exempt", 0), "o5_exempt", maximum=0xFF),
+    )
+
+
+@dataclass(frozen=True)
+class PaymentRuleWrite:
+    """A parsed install or update payload."""
+
+    config: PaymentConfig
+    rule_text: str
+
+
+def parse_payment_rule_write(tx: Mapping[str, Any]) -> PaymentRuleWrite:
+    rule_text = tx.get("rule_text")
+    if not isinstance(rule_text, str) or not rule_text:
+        raise PaymentRuleError("rule_shape", "rule_text must be a non-empty string")
+    return PaymentRuleWrite(
+        config=parse_payment_config(tx.get("config")),
+        rule_text=rule_text,
+    )
+
+
+def validate_payment_rule_text(rule_text: str, config: PaymentConfig) -> str:
+    """Canonical clause body, or raise. Shared by admission and apply."""
+    body = _canonical_body(rule_text)
+    _validate_clause(body, config)
+    return body
+
+
+def parse_payment_owner(tx: Mapping[str, Any]) -> str:
+    owner = tx.get("owner")
+    if not isinstance(owner, str):
+        raise PaymentRuleError("config_invalid", "owner must be a hex key")
+    return _require_key(owner, "owner")
+
+
+@dataclass(frozen=True)
+class PaymentExecuteRequest:
+    owner: str
+    version: int
+    amount: int
+    open_keys: Dict[int, str]
+    executor_data: Tuple[int, ...]
+
+
+def parse_payment_execute(tx: Mapping[str, Any]) -> PaymentExecuteRequest:
+    owner = parse_payment_owner(tx)
+    version = _require_int(tx.get("version"), "version", minimum=1)
+    amount = _require_int(tx.get("amount"), "amount", minimum=1)
+    raw_keys = tx.get("open_keys") or {}
+    if not isinstance(raw_keys, Mapping):
+        raise PaymentRuleError("config_invalid", "open_keys must be an object")
+    open_keys: Dict[int, str] = {}
+    for raw_slot, raw_key in raw_keys.items():
+        try:
+            slot = int(raw_slot)
+        except (TypeError, ValueError) as exc:
+            raise PaymentRuleError(
+                "config_invalid", "open slot must be an integer"
+            ) from exc
+        if slot < 0 or slot >= MAX_PARTIES:
+            raise PaymentRuleError("config_invalid", "open slot is out of range")
+        if slot in open_keys:
+            raise PaymentRuleError("config_invalid", "duplicate open slot")
+        open_keys[slot] = _require_key(raw_key, f"open_keys[{slot}]")
+    raw_data = tx.get("executor_data") or ()
+    if not isinstance(raw_data, (list, tuple)):
+        raise PaymentRuleError("config_invalid", "executor_data must be a list")
+    if len(raw_data) > MAX_EXECUTOR_WORDS:
+        raise PaymentRuleError(
+            "config_invalid", f"executor_data has at most {MAX_EXECUTOR_WORDS} words"
+        )
+    data = tuple(
+        _require_int(value, f"executor_data[{index}]")
+        for index, value in enumerate(raw_data)
+    )
+    return PaymentExecuteRequest(
+        owner=owner,
+        version=version,
+        amount=amount,
+        open_keys=open_keys,
+        executor_data=data,
+    )
 
 
 def _normalize_config(config: PaymentConfig, now: int,
@@ -578,6 +792,21 @@ class PaymentRuleLifecycleManager:
                 continue
             due.append((rule.next_due, owner))
         return [owner for _, owner in sorted(due)]
+
+    def held_total(self, owner: str, *, now: Optional[int] = None) -> int:
+        """Total held for an owner, or the released+locked split at `now`.
+
+        The engine subtracts this from the account balance to get the free
+        balance a rule run may spend. A matured lot is still held: only a rule
+        run can move it, so a normal transfer cannot take it.
+        """
+        rule = self.get(owner)
+        if rule is None:
+            return 0
+        if now is None:
+            return _held_total(rule.holds)
+        released, locked, _ = _held_totals(rule.holds, now)
+        return released + locked
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -1112,10 +1341,95 @@ class PaymentRuleLifecycleManager:
             if not (config.open_slots & (1 << slot)):
                 raise PaymentRuleError("open_slot_not_open", f"slot {slot} is fixed")
             key = _require_key(raw_key, f"open_keys[{slot}]")
-            if slot == 0 and key == config.owner:
-                raise PaymentRuleError("config_invalid", "slot 0 is the owner")
+            if key == config.owner:
+                raise PaymentRuleError(
+                    "config_invalid", "an open key must not be the owner"
+                )
             keys[slot] = key
         return keys
+
+
+def dry_run_rule(rule: PaymentRule, *, now: int, height: int,
+                 evaluate: Callable[[str, Dict[str, str]], Mapping[str, Any]]
+                 ) -> Optional[str]:
+    """The install sample set, run through the real one-run path.
+
+    Returns "rule_never_pays" when every sample is a no-op, else None. Raises
+    PaymentRuleError on the first sample the host would refuse. The rule is
+    inserted into a throwaway manager, so the sample runs see exactly the checks
+    a live run sees: source, caps, output bounds and close rules.
+    """
+    owner = rule.config.owner
+    config = rule.config
+    manager = PaymentRuleLifecycleManager({owner: rule})
+
+    first_due = int(config.first_due_at) if config.first_due_at > 0 else int(now)
+    times = sorted({
+        int(now),
+        int(rule.installed_at),
+        first_due,
+        int(config.hard_end) - 1,
+    })
+    times = [t for t in times if now <= t < config.hard_end] or [int(now)]
+
+    free_values = sorted({0, config.max_per_run, config.max_total, MAX_AMOUNT})
+
+    open_keys: Dict[int, str] = {}
+    for slot in range(MAX_PARTIES):
+        if config.open_slots & (1 << slot):
+            # Shape-valid sample key; the bounded value is what the clause sees.
+            open_keys[slot] = "11" * 48
+    open_sets = [{}]
+    if open_keys:
+        open_sets.append(dict(open_keys))
+
+    paid_any = False
+    ran_any = False
+    for trigger in (1, 2, 3):
+        if not (config.triggers & TRIGGER_VALUES[trigger]):
+            continue
+        if trigger == 1:
+            amounts = [0]
+            sender_key, executor_key = "", ""
+        elif trigger == 2:
+            amounts = [0, config.max_per_run, MAX_AMOUNT]
+            sender_key, executor_key = "22" * 48, ""
+        else:
+            amounts = [1, config.max_per_run]
+            sender_key, executor_key = "", "33" * 48
+        for amount in sorted(set(amounts)):
+            for free in free_values:
+                for at in times:
+                    for keys in open_sets:
+                        try:
+                            result = manager.run(
+                                owner,
+                                trigger,
+                                amount=amount,
+                                sender=sender_key,
+                                executor=executor_key,
+                                expected_version=(rule.version if trigger == 3 else None),
+                                open_keys=keys,
+                                executor_data=(0,) * 8,
+                                now=at,
+                                height=height,
+                                free_balance=free,
+                                evaluate=evaluate,
+                                dry_run=True,
+                            )
+                        except PaymentRuleError as exc:
+                            # A sample before the next due point, or at hard_end,
+                            # is not a failure of the rule itself.
+                            if exc.reason in ("not_due", "rule_closed"):
+                                continue
+                            raise
+                        ran_any = True
+                        if not result.is_noop:
+                            paid_any = True
+
+    if ran_any and not paid_any:
+        return "rule_never_pays"
+    return None
 
 
 def _optional_key(value: Any, name: str) -> str:

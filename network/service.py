@@ -110,6 +110,11 @@ _SNAPSHOT_TX_TYPES = frozenset({
     "transfer_vote",
     "retractable_transfer",
     "retract_transfer",
+    "payment_install",
+    "payment_update",
+    "payment_remove",
+    "payment_execute",
+    "payment_close",
 })
 
 
@@ -580,6 +585,7 @@ class NetworkService:
             TAU_MEMPOOL_SNAPSHOT_MAX_RULE_TXS,
             TAU_MEMPOOL_SNAPSHOT_MAX_APPROVAL_TXS,
             TAU_MEMPOOL_SNAPSHOT_MAX_RETRACTABLE_TXS,
+            TAU_MEMPOOL_SNAPSHOT_MAX_PAYMENT_TXS,
             TAU_GOSSIP_MAX_RAW_TX_BYTES
         )
         try:
@@ -592,6 +598,7 @@ class NetworkService:
             rule_txs_count = 0
             approval_txs_count = 0
             retractable_txs_count = 0
+            payment_txs_count = 0
 
             for tx in txs:
                 if total_count >= TAU_MEMPOOL_SNAPSHOT_MAX_TOTAL:
@@ -639,6 +646,12 @@ class NetworkService:
                     if retractable_txs_count >= TAU_MEMPOOL_SNAPSHOT_MAX_RETRACTABLE_TXS:
                         continue
                     retractable_txs_count += 1
+                elif tx_type in ("payment_install", "payment_update",
+                                 "payment_remove", "payment_execute",
+                                 "payment_close"):
+                    if payment_txs_count >= TAU_MEMPOOL_SNAPSHOT_MAX_PAYMENT_TXS:
+                        continue
+                    payment_txs_count += 1
                 topic = self.topic_for_tx_type(tx_type)
                     
                 # 4. Optional partial decode
@@ -666,6 +679,7 @@ class NetworkService:
             TAU_GOSSIP_TOPIC_RULES,
             TAU_GOSSIP_TOPIC_APPROVALS,
             TAU_GOSSIP_TOPIC_RETRACTABLE,
+            TAU_GOSSIP_TOPIC_PAYMENTS,
             TAU_GOSSIP_TOPIC_BLOCKS,
             TAU_GOSSIP_TOPIC_PEERS,
         )
@@ -675,6 +689,7 @@ class NetworkService:
         await self._gossip_manager.join_topic(TAU_GOSSIP_TOPIC_RULES, self._on_rule_gossip)
         await self._gossip_manager.join_topic(TAU_GOSSIP_TOPIC_APPROVALS, self._on_approval_gossip)
         await self._gossip_manager.join_topic(TAU_GOSSIP_TOPIC_RETRACTABLE, self._on_retractable_gossip)
+        await self._gossip_manager.join_topic(TAU_GOSSIP_TOPIC_PAYMENTS, self._on_payment_gossip)
         await self._gossip_manager.join_topic(TAU_GOSSIP_TOPIC_BLOCKS, self._handle_block_gossip)
         await self._gossip_manager.join_topic(TAU_GOSSIP_TOPIC_PEERS, self._on_peer_advertisement)
 
@@ -923,6 +938,26 @@ class NetworkService:
             },
         )
 
+    async def _on_payment_gossip(self, envelope: Dict[str, Any]) -> None:
+        from .protocols import (
+            TAU_MAX_PAYMENT_ACTION_BYTES,
+            TAU_MAX_PAYMENT_EXECUTE_BYTES,
+            TAU_MAX_PAYMENT_RULE_BYTES,
+        )
+        await self._process_gossip_payload(
+            envelope,
+            allowed_types={"payment_install", "payment_update",
+                           "payment_remove", "payment_execute",
+                           "payment_close"},
+            type_limits={
+                "payment_install": TAU_MAX_PAYMENT_RULE_BYTES,
+                "payment_update": TAU_MAX_PAYMENT_RULE_BYTES,
+                "payment_remove": TAU_MAX_PAYMENT_ACTION_BYTES,
+                "payment_execute": TAU_MAX_PAYMENT_EXECUTE_BYTES,
+                "payment_close": TAU_MAX_PAYMENT_ACTION_BYTES,
+            },
+        )
+
     async def _process_gossip_payload(self, envelope: Dict[str, Any], allowed_types: set, type_limits: dict) -> None:
         import json
         from .protocols import TAU_GOSSIP_MAX_RAW_TX_BYTES
@@ -1021,6 +1056,20 @@ class NetworkService:
         elif tx_type == "retract_transfer":
             if "retractable_id" not in p_dict:
                 logger.debug("Gossip rejected: retract_transfer missing retractable_id")
+                return
+        elif tx_type in ("payment_install", "payment_update"):
+            if "config" not in p_dict or "rule_text" not in p_dict:
+                logger.debug("Gossip rejected: %s missing config or rule_text", tx_type)
+                return
+        elif tx_type == "payment_execute":
+            missing = [f for f in ("owner", "version", "amount")
+                       if f not in p_dict]
+            if missing:
+                logger.debug("Gossip rejected: payment_execute missing %s", missing)
+                return
+        elif tx_type in ("payment_remove", "payment_close"):
+            if "owner" not in p_dict:
+                logger.debug("Gossip rejected: %s missing owner", tx_type)
                 return
 
         try:
@@ -1636,6 +1685,7 @@ class NetworkService:
         from .protocols import (
             TAU_GOSSIP_TOPIC_APPROVALS,
             TAU_GOSSIP_TOPIC_GOVERNANCE,
+            TAU_GOSSIP_TOPIC_PAYMENTS,
             TAU_GOSSIP_TOPIC_RETRACTABLE,
             TAU_GOSSIP_TOPIC_RULES,
             TAU_GOSSIP_TOPIC_TRANSACTIONS,
@@ -1648,6 +1698,9 @@ class NetworkService:
             return TAU_GOSSIP_TOPIC_APPROVALS
         if tx_type in ("retractable_transfer", "retract_transfer"):
             return TAU_GOSSIP_TOPIC_RETRACTABLE
+        if tx_type in ("payment_install", "payment_update", "payment_remove",
+                       "payment_execute", "payment_close"):
+            return TAU_GOSSIP_TOPIC_PAYMENTS
         return TAU_GOSSIP_TOPIC_TRANSACTIONS
 
     def broadcast_transaction(self, payload: str, message_id: str) -> None:

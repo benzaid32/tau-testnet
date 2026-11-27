@@ -42,6 +42,13 @@ from consensus.rule_offers import (
     TX_TYPE_RULE_OFFER_ACCEPT,
     TX_TYPE_RULE_OFFER_REJECT,
 )
+from consensus.payment_rules import (
+    TX_TYPE_PAYMENT_CLOSE,
+    TX_TYPE_PAYMENT_EXECUTE,
+    TX_TYPE_PAYMENT_INSTALL,
+    TX_TYPE_PAYMENT_REMOVE,
+    TX_TYPE_PAYMENT_UPDATE,
+)
 
 def signing_message_bytes(payload: Dict[str, Any]) -> bytes:
     """CONSENSUS-FROZEN. Canonical bytes over the signed fields of a transaction.
@@ -123,6 +130,21 @@ def signing_message_bytes(payload: Dict[str, Any]) -> bytes:
         signing_dict["release_at_time"] = payload.get("release_at_time")
     elif tx_type == TX_TYPE_RETRACT_TRANSFER:
         signing_dict["retractable_id"] = payload.get("retractable_id")
+    elif tx_type in (TX_TYPE_PAYMENT_INSTALL, TX_TYPE_PAYMENT_UPDATE):
+        # The config and the clause are the whole rule. A proposer that could
+        # rewrite either would install a rule the owner never signed.
+        signing_dict["config"] = payload.get("config", {})
+        signing_dict["rule_text"] = payload.get("rule_text")
+    elif tx_type in (TX_TYPE_PAYMENT_REMOVE, TX_TYPE_PAYMENT_CLOSE):
+        signing_dict["owner"] = payload.get("owner")
+    elif tx_type == TX_TYPE_PAYMENT_EXECUTE:
+        # The executor chooses the amount, the open keys and the data words.
+        # The version pins the exact rule the executor saw.
+        signing_dict["owner"] = payload.get("owner")
+        signing_dict["version"] = payload.get("version")
+        signing_dict["amount"] = payload.get("amount")
+        signing_dict["open_keys"] = payload.get("open_keys", {})
+        signing_dict["executor_data"] = payload.get("executor_data", [])
 
     return json.dumps(signing_dict, sort_keys=True, separators=(",", ":")).encode()
 
