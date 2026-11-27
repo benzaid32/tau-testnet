@@ -109,6 +109,7 @@ jobs:
           tests/test_tau_engine_concurrency.py
           tests/test_tau_speculation.py
           tests/test_tau_preflight.py
+          tests/test_payment_rule_proof_native.py
           --deselect tests/test_consensus_time.py::TestConsensusTime::test_complex_rule_temporary_spending_limit
           --deselect tests/test_consensus_time.py::TestConsensusTime::test_complex_rule_time_decaying_multisig
           -p no:asyncio -v
