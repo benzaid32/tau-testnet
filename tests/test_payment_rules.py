@@ -19,6 +19,7 @@ from consensus.payment_rules import (
     PaymentConfig,
     PaymentRuleError,
     PaymentRuleLifecycleManager,
+    PERIOD_MONTH,
     PERIOD_SECONDS,
     TRIGGER_CREDIT,
     TRIGGER_DUE,
@@ -243,7 +244,7 @@ def held(manager):
     return sum(lot.amount for lot in manager.get(OWNER).holds)
 
 
-def test_credit_route_pays_slot_one_and_keeps_the_net():
+def test_route_101_at_20_percent_gives_20_and_81_one_fee():
     manager = PaymentRuleLifecycleManager()
     install(manager, make_config(), CREDIT_ROUTE, eval_route)
     result = credit(manager, eval_route, 101)
@@ -257,6 +258,16 @@ def test_credit_route_pays_slot_one_and_keeps_the_net():
     assert result.occurrences == 1
     assert result.hold_added == 0
     assert held(manager) == 0
+
+
+def test_routed_share_never_triggers_another_route():
+    manager = PaymentRuleLifecycleManager()
+    install(manager, make_config(), CREDIT_ROUTE, eval_route)
+    result = credit(manager, eval_route, 101)
+    assert len(result.payments) == 1
+    assert result.payments[0].amount == 20
+    assert result.occurrences == 1
+    assert result.paid_total == 20
 
 
 def test_route_and_royalty_on_one_credit():
@@ -658,3 +669,21 @@ def test_due_fee_cap_and_free_only():
     with pytest.raises(PaymentRuleError) as err:
         due(manager, eval_hold, now=START, free=5, fee=10)
     assert err.value.reason == "fee_short"
+
+
+def test_monthly_on_31st_runs_last_day_of_shorter_month():
+    jan31 = 1801353600   # 2027-01-31 00:00 UTC
+    feb28 = 1803772800   # 2027-02-28 00:00 UTC
+    mar31 = 1806451200   # 2027-03-31 00:00 UTC
+    manager = PaymentRuleLifecycleManager()
+    config = make_config(
+        period_kind=PERIOD_MONTH,
+        period_seconds=0,
+        first_due_at=jan31,
+        hard_end=mar31 + 30 * DAY,
+    )
+    install(manager, config, CREDIT_HOLD, eval_hold)
+    first = due(manager, eval_hold, now=jan31, free=1000)
+    assert first.next_due == feb28
+    second = due(manager, eval_hold, now=feb28, free=1000)
+    assert second.next_due == mar31
