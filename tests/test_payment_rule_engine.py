@@ -485,7 +485,7 @@ def test_due_sweep_sees_a_credit_hold_from_the_same_block(payment_pool):
     assert rule.next_due == HARD_END
 
 
-def test_composition_split_allowance_and_offline_refund():
+def test_composition_split_allowance_refund():
     """The #34 criteria case, through apply: split, allowance, refund."""
     deadline = NOW + 21 * DAY
     hard_end = deadline + DAY

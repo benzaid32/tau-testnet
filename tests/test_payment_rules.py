@@ -573,6 +573,30 @@ def test_snapshot_preserves_holds_and_root():
     assert held(manager) == 500
 
 
+def test_rule_replay_reorg_snapshot():
+    manager = PaymentRuleLifecycleManager()
+    install(manager, make_config(), CREDIT_HOLD, eval_hold)
+    credit(manager, eval_hold, 500)
+    root = manager.root()
+    payload = json.loads(json.dumps(manager.snapshot_payload()))
+
+    replayed = PaymentRuleLifecycleManager()
+    replayed.restore_payload(payload)
+    assert replayed.root() == root
+    assert held(replayed) == 500
+    assert replayed.get(OWNER).clause == manager.get(OWNER).clause
+
+    parent = PaymentRuleLifecycleManager()
+    parent.restore_payload([])
+    assert parent.root() == ""
+    assert parent.get(OWNER) is None
+    assert parent.is_empty()
+
+    parent.restore_payload(payload)
+    assert parent.root() == root
+    assert held(parent) == 500
+
+
 def test_payload_round_trip_restores_root_holds_and_clause():
     manager = PaymentRuleLifecycleManager()
     install(manager, make_config(), CREDIT_HOLD, eval_hold)
