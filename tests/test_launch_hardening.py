@@ -937,7 +937,7 @@ class TestApplyRuleHonesty:
         comm.assert_not_called()
 
     def test_word_boundary_does_not_match_custom_streams(self):
-        for stream in ("o90", "o60", "o10", "o12", "o41"):
+        for stream in ("o90", "o60", "o10", "o12", "o46"):
             rule = self._reserved_rule(stream, 16)
             result, _ = self._apply(rule, app_rules=rule)
             assert result.receipts["r1"].get("reason") != "reserved_output_stream"

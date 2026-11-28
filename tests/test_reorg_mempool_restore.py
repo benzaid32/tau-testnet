@@ -354,7 +354,7 @@ class TestReadmitDirectly(ReorgRestoreTestCase):
     def test_restored_rows_keep_their_fee_limit_and_lane(self):
         plain = transfer(SK_ALICE, CAROL, 1, 0, fee_limit="7")
         rule = transfer(SK_ALICE, CAROL, 1, 1, fee_limit="3")
-        rule["operations"]["0"] = "always (o30[t]:bv[24] = i31[t]:bv[24])."
+        rule["operations"]["0"] = "always (o46[t]:bv[24] = i31[t]:bv[24])."
         sign(rule, SK_ALICE)
 
         result = sendtx.readmit_orphaned_transactions([plain, rule])
@@ -367,12 +367,12 @@ class TestReadmitDirectly(ReorgRestoreTestCase):
 
     def test_slow_lane_quota_is_honoured_without_evicting(self):
         resident_rule = transfer(SK_BOB, CAROL, 1, 0)
-        resident_rule["operations"]["0"] = "always (o30[t]:bv[24] = i31[t]:bv[24])."
+        resident_rule["operations"]["0"] = "always (o46[t]:bv[24] = i31[t]:bv[24])."
         sign(resident_rule, SK_BOB)
         db.add_mempool_tx(json.dumps(resident_rule), compute_tx_hash(resident_rule),
                           int(time.time() * 1000), lane=LANE_SLOW)
         rule = transfer(SK_ALICE, CAROL, 1, 0)
-        rule["operations"]["0"] = "always (o32[t]:bv[24] = i33[t]:bv[24])."
+        rule["operations"]["0"] = "always (o47[t]:bv[24] = i33[t]:bv[24])."
         sign(rule, SK_ALICE)
         plain = transfer(SK_BOB, CAROL, 1, 1)
 

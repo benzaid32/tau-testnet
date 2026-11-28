@@ -14,6 +14,7 @@ import db
 import tau_admission
 from commands import checktx
 from consensus.admission import TipAdmissionView
+from consensus.payment_rules import PaymentConfig
 from consensus.rule_offers import RuleOffer
 from bls_keys import SK_ALICE, SK_BOB, SK_CAROL, pubkey_hex, sign_payload
 
@@ -92,9 +93,12 @@ def node(temp_database, mock_policy_evaluators, monkeypatch):
                      new_callable=PropertyMock, return_value=NEXT_HEIGHT),
         patch.object(TipAdmissionView, "tip_timestamp",
                      new_callable=PropertyMock, return_value=TIP_TS),
+        patch.object(TipAdmissionView, "next_block_timestamp",
+                     new_callable=PropertyMock, return_value=TIP_TS),
         patch.object(TipAdmissionView, "approval_slots_active",
                      new_callable=PropertyMock, return_value=True),
         patch.object(TipAdmissionView, "get_offer", return_value=_offer_row()),
+        patch.object(TipAdmissionView, "payment_rule", new=_payment_rule_view),
     ]
     mocks = [p.start() for p in patches]
     mocks[3].is_set.return_value = True
@@ -147,6 +151,28 @@ def _payload(kind, fee_limit="0"):
     if kind == "rule_change_request":
         return _envelope(kind, SENDER, fee_limit, kind=1, rule_text=OFFER_RULE,
                          approvers={"18": APPROVER})
+    if kind == "payment_install":
+        PAYMENT_VIEW["row"] = None
+        return _envelope(kind, SENDER, fee_limit,
+                         config=_payment_config().__dict__,
+                         rule_text=PAYMENT_CLAUSE)
+    if kind == "payment_update":
+        config = _payment_config()
+        PAYMENT_VIEW["row"] = _payment_row(config)
+        return _envelope(kind, SENDER, fee_limit, config=config.__dict__,
+                         rule_text=PAYMENT_CLAUSE)
+    if kind == "payment_remove":
+        PAYMENT_VIEW["row"] = _payment_row(_payment_config())
+        return _envelope(kind, SENDER, fee_limit, owner=SENDER)
+    if kind == "payment_execute":
+        config = _payment_config(triggers=4)
+        PAYMENT_VIEW["row"] = _payment_row(config, triggers=4)
+        return _envelope(kind, SENDER, fee_limit, owner=SENDER, version=1,
+                         amount=100, open_keys={}, executor_data=[])
+    if kind == "payment_close":
+        PAYMENT_VIEW["row"] = _payment_row(_payment_config(),
+                                           hard_end=TIP_TS - 1)
+        return _envelope(kind, SENDER, fee_limit, owner=SENDER)
     raise AssertionError(kind)
 
 
@@ -158,7 +184,49 @@ def _check(payload, *, estimate=True):
 
 FEE_BEARING = ["user_tx", "retractable_transfer", "rule_offer",
                "rule_offer_accept", "rule_offer_reject", "approval_request",
-               "rule_change_request"]
+               "rule_change_request", "payment_install", "payment_update",
+               "payment_remove", "payment_execute", "payment_close"]
+
+PAYMENT_CLAUSE = "always ( o30[t]:bv[24] = { #x000000 }:bv[24] )."
+PAYMENT_VIEW = {"row": None}
+
+
+def _payment_config(**over):
+    raw = {
+        "owner": SENDER,
+        "parties": (SENDER, RECIPIENT, "", "", "", "", "", ""),
+        "open_slots": 0,
+        "triggers": 1,
+        "period_kind": "day",
+        "period_seconds": 0,
+        "first_due_at": TIP_TS + 100,
+        "hard_end": TIP_TS + 100000,
+        "refund_slot": 1,
+        "max_per_run": 1000,
+        "max_total": 10000,
+        "max_occurrences": 10,
+        "max_fee_per_run": 100,
+        "o5_exempt": 0,
+    }
+    raw.update(over)
+    return PaymentConfig(**raw)
+
+
+def _payment_row(config, *, hard_end=None, triggers=None):
+    return {
+        "config": config,
+        "version": 1,
+        "closed": False,
+        "held": 0,
+        "installed_at": TIP_TS,
+        "triggers": config.triggers if triggers is None else triggers,
+        "open_slots": config.open_slots,
+        "hard_end": config.hard_end if hard_end is None else hard_end,
+    }
+
+
+def _payment_rule_view(self, owner):
+    return PAYMENT_VIEW["row"]
 
 
 def test_the_cases_cover_every_fee_bearing_type():

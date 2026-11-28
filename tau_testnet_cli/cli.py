@@ -2668,16 +2668,23 @@ def _add_payment_subparsers(sub) -> None:
             help="Absolute height at which the transaction expires",
         )
 
-    for name, func, blurb in (
-        ("install", cmd_payment_install, "Install one payment rule for your account"),
-        ("update", cmd_payment_update, "Replace the clause or config of your rule"),
-    ):
-        parser = psub.add_parser(name, parents=common, help=blurb)
-        _key_group(parser)
-        _config_source(parser)
-        _rule_source(parser)
-        _tx_flags(parser)
-        parser.set_defaults(func=func)
+    p_install = psub.add_parser(
+        "install", parents=common, help="Install one payment rule for your account"
+    )
+    _key_group(p_install)
+    _config_source(p_install)
+    _rule_source(p_install)
+    _tx_flags(p_install)
+    p_install.set_defaults(func=cmd_payment_install)
+
+    p_update = psub.add_parser(
+        "update", parents=common, help="Replace the clause or config of your rule"
+    )
+    _key_group(p_update)
+    _config_source(p_update)
+    _rule_source(p_update)
+    _tx_flags(p_update)
+    p_update.set_defaults(func=cmd_payment_update)
 
     p_remove = psub.add_parser(
         "remove", parents=common,
