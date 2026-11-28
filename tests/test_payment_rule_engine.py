@@ -381,6 +381,42 @@ def test_install_credit_execute_close(payment_pool):
     assert balances[PROPOSER] == 40
 
 
+def test_rule_reorg_branches_from_the_same_parent(payment_pool):
+    sender_policy.set_evaluator("payment", _HoldEvaluator())
+    lifecycle = _lifecycle()
+    balances = {ALICE: 1000, BOB: 100000, CAROL: 100000}
+    sequences = {}
+
+    lifecycle, result, _ = _run(
+        [_install(triggers=TRIGGER_CREDIT)], lifecycle, balances, sequences)
+    assert result.accepted_transactions, result.receipts
+    parent_balances = dict(balances)
+    parent_sequences = dict(sequences)
+    assert lifecycle.payment_rules.held_total(ALICE) == 0
+
+    credit_tx = _transfer(BOB, ALICE, 100, SK_BOB, 0)
+    after_credit, result, _ = _run(
+        [credit_tx], lifecycle.fork(), dict(parent_balances),
+        dict(parent_sequences), now=NOW + 1, height=HEIGHT + 1)
+    assert result.accepted_transactions, result.receipts
+    assert after_credit.payment_rules.held_total(ALICE) == 100
+
+    # The other branch at the same height does not carry the credit.
+    after_empty, result, _ = _run(
+        [], lifecycle.fork(), dict(parent_balances), dict(parent_sequences),
+        now=NOW + 1, height=HEIGHT + 1)
+    assert after_empty.payment_rules.held_total(ALICE) == 0
+    assert after_empty.payment_rules.get(ALICE).paid_total == 0
+
+    # Replaying the credit on the parent gives the same hold and the same root.
+    after_replay, result, _ = _run(
+        [credit_tx], lifecycle.fork(), dict(parent_balances),
+        dict(parent_sequences), now=NOW + 1, height=HEIGHT + 1)
+    assert result.accepted_transactions, result.receipts
+    assert after_replay.payment_rules.held_total(ALICE) == 100
+    assert after_replay.payment_rules.root() == after_credit.payment_rules.root()
+
+
 def test_held_balance_blocks_a_transfer_and_remove_refunds(payment_pool):
     sender_policy.set_evaluator("payment", _HoldEvaluator())
     lifecycle = _lifecycle()
