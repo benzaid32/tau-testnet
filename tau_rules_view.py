@@ -78,7 +78,7 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
 
     Ownership is the sender of the accepted rule transaction. The i12 guard in
     the text is not a signer, so it is not used. A unit with no origin row says
-    ``owner_unknown`` instead of guessing from the text.
+    status ``unknown`` and ``owner: null`` instead of guessing from the text.
 
     Units that a later rule replaced are still reported: their text is no longer
     in the running spec, but the origin row says who wrote them and which
@@ -99,7 +99,8 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
     for entry in entries:
         rule_text = entry.get("rule_text")
         if rule_text:
-            source_by_key.setdefault(unit_key(rule_text), rule_text)
+            for part in split_and(always_body(rule_text)):
+                source_by_key.setdefault(normalize_unit(part), rule_text)
 
     parts = split_and(always_body(text))
     normalized = [normalize_unit(part) for part in parts]
@@ -142,8 +143,8 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
             "sha256": unit_sha256(part),
             "text": part,
             "source_rule_sha256": (
-                sha256_text(source_by_key[unit_key(part)])
-                if unit_key(part) in source_by_key else None
+                sha256_text(source_by_key[normalized[index]])
+                if normalized[index] in source_by_key else None
             ),
             "status": "active" if matches else ("partly_replaced" if related else "unknown"),
             "owners": owners,
@@ -203,8 +204,8 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
             "sha256": origin.get("unit_sha256"),
             "text": old_text,
             "source_rule_sha256": (
-                sha256_text(source_by_key[unit_key(old_text)])
-                if unit_key(old_text) in source_by_key else None
+                sha256_text(source_by_key[normalize_unit(old_text)])
+                if normalize_unit(old_text) in source_by_key else None
             ),
             "status": status,
             "owners": [origin["sender"]] if origin.get("sender") else [],

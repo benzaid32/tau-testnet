@@ -222,6 +222,20 @@ def test_a_missing_origin_row_says_owner_unknown():
     assert units[0]["mixed"] is False
 
 
+def test_the_source_rule_hash_names_the_rule_that_wrote_a_unit():
+    from tau_rules_view import _units, sha256_text
+
+    rule = (
+        "always ( o26[t]:bv[24] = { 3 }:bv[24] "
+        "&& o27[t]:bv[24] = { 4 }:bv[24] )."
+    )
+    units, unmatched = _units(rule, [{"rule_text": rule}], [], 4)
+    assert unmatched == [0, 1]
+    assert [unit["source_rule_sha256"] for unit in units] == [
+        sha256_text(rule), sha256_text(rule)
+    ]
+
+
 def test_a_replaced_unit_is_still_reported():
     from tau_rule_units import units_of_rule
     from tau_rules_view import _units
