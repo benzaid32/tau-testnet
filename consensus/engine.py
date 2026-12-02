@@ -1837,6 +1837,19 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                 key = (sender_n, stream)
                 revoking = is_neutral_clause_body(body, stream)
                 registered = key in offers.accepted_clauses
+                change_kind = (
+                    tau_defs.RULE_CHANGE_KIND_REVOKE_POLICY if revoking
+                    else tau_defs.RULE_CHANGE_KIND_SET_POLICY
+                )
+                # The judge is read before the write. A later view must not
+                # recompute it against a chain where the authority has moved.
+                judge = sender_policy.rule_change_judge(
+                    lambda who, idx: offers.accepted_clauses.get((who, idx)),
+                    sender_n, change_kind,
+                )
+                judge_level = (judge.level
+                               if judge.status == sender_policy.JUDGE_PRESENT
+                               else None)
 
                 if revoking and not registered:
                     _did_not_land(
@@ -1903,6 +1916,8 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
                     "spec_revision": None,
                     "acceptor": sender_n,
                     "target_stream": stream,
+                    "change_kind": change_kind,
+                    "judge_level": judge_level,
                     "clause_sha256": (_sha256_text(stored_body)
                                       if stored_body is not None else None),
                     "clause_body": stored_body,

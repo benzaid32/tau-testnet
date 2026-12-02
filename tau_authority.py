@@ -831,6 +831,16 @@ def owner() -> AuthoritativeTauOwner:
     return _owner
 
 
+def current_owner():
+    """The process's owner if one exists, without creating one.
+
+    A read-only view must not spawn a worker just to ask whether the owner is
+    active. ``None`` means this process has no owner, not that the chain is
+    unavailable.
+    """
+    return _owner
+
+
 def reset(new=None) -> None:
     """Replace the owner. Tests and startup only."""
     global _owner
