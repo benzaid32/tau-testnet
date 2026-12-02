@@ -130,20 +130,175 @@ def test_a_lost_journal_with_a_named_head_is_unavailable(monkeypatch):
         canonical_spec_at()
 
 
-def test_units_report_the_i12_guard_account():
+def test_an_unavailable_owner_answers_replay_only(monkeypatch):
+    from tau_rules_view import _owner_verification
+
+    class Owner:
+        state = tau_authority.UNAVAILABLE
+
+    monkeypatch.setattr(tau_authority, "current_owner", lambda: Owner())
+    verified, replay_only, reason = _owner_verification(
+        True, "aa" * 32, {"journal_head": "aa" * 32}
+    )
+    assert verified is False
+    assert replay_only is True
+    assert "UNAVAILABLE" in reason
+
+
+def test_a_head_mismatch_is_unavailable():
+    from tau_rules_view import _owner_verification
+
+    with pytest.raises(RulesViewUnavailable, match="mismatch"):
+        _owner_verification(True, "bb" * 32, {"journal_head": "aa" * 32})
+
+
+def test_units_are_owned_by_the_transaction_sender_not_the_guard():
+    from tau_rule_units import units_of_rule
     from tau_rules_view import _units
 
     account = "ab" * 48
+    sender = "cd" * 48
     text = (
         "always ( (i12[t]:bv[384] = { #x" + account + " }:bv[384]) -> "
         "o26[t]:bv[24] = { 3 }:bv[24] )."
     )
     units, unmatched = _units(text, [])
     assert unmatched == [0]
-    assert units[0]["account"] == account
+    assert units[0]["owner"] is None
+    assert units[0]["owners"] == []
+    assert units[0]["status"] == "unknown"
+    assert units[0]["guard"] == account
+    assert units[0]["conditional"] is True
 
-    plain, _ = _units("always ( o27[t]:bv[24] = { 9 }:bv[24] ).", [])
-    assert plain[0]["account"] is None
+    unit = units_of_rule(text)[0]
+    origin = {
+        "tx_hash": "11" * 32,
+        "unit_index": 0,
+        "unit_sha256": unit["unit_sha256"],
+        "unit_key": unit["unit_key"],
+        "unit_text": unit["unit_text"],
+        "sender": sender,
+        "block_number": 4,
+        "stream_names": unit["stream_names"],
+    }
+    units, unmatched = _units(text, [], [origin], 4)
+    assert unmatched == []
+    assert units[0]["owner"] == sender
+    assert units[0]["guard"] == account
+
+
+def test_units_take_ownership_from_the_origin_row():
+    from tau_rule_units import units_of_rule
+    from tau_rules_view import _units
+
+    text = "always ( o26[t]:bv[24] = { 3 }:bv[24] )."
+    unit = units_of_rule(text)[0]
+    origin = {
+        "tx_hash": "11" * 32,
+        "unit_index": 0,
+        "unit_sha256": unit["unit_sha256"],
+        "unit_key": unit["unit_key"],
+        "unit_text": unit["unit_text"],
+        "sender": "cd" * 48,
+        "block_number": 4,
+        "stream_names": unit["stream_names"],
+    }
+    units, unmatched = _units(text, [], [origin], 4)
+    assert unmatched == []
+    assert units[0]["owner"] == "cd" * 48
+    assert units[0]["status"] == "active"
+    assert units[0]["installed_at"] == 4
+
+
+def test_a_missing_origin_row_says_owner_unknown():
+    from tau_rules_view import _units
+
+    text = "always ( o26[t]:bv[24] = { 3 }:bv[24] )."
+    units, unmatched = _units(text, [], [], 4)
+    assert unmatched == [0]
+    assert units[0]["status"] == "unknown"
+    assert units[0]["owner"] is None
+    assert units[0]["owners"] == []
+    assert units[0]["mixed"] is False
+
+
+def test_a_replaced_unit_is_still_reported():
+    from tau_rule_units import units_of_rule
+    from tau_rules_view import _units
+
+    old = "always ( o26[t]:bv[24] = { 7 }:bv[24] )."
+    new = "always ( o26[t]:bv[24] = { 3 }:bv[24] )."
+    old_unit = units_of_rule(old)[0]
+    new_unit = units_of_rule(new)[0]
+    origins = [
+        {
+            "tx_hash": "22" * 32,
+            "unit_index": 0,
+            "unit_sha256": old_unit["unit_sha256"],
+            "unit_key": old_unit["unit_key"],
+            "unit_text": old_unit["unit_text"],
+            "sender": "ef" * 48,
+            "block_number": 3,
+            "stream_names": old_unit["stream_names"],
+        },
+        {
+            "tx_hash": "33" * 32,
+            "unit_index": 0,
+            "unit_sha256": new_unit["unit_sha256"],
+            "unit_key": new_unit["unit_key"],
+            "unit_text": new_unit["unit_text"],
+            "sender": "12" * 48,
+            "block_number": 4,
+            "stream_names": new_unit["stream_names"],
+        },
+    ]
+    units, unmatched = _units(new, [], origins, 4)
+    assert unmatched == []
+    assert units[0]["status"] == "active"
+    assert units[0]["owner"] == "12" * 48
+    replaced = [unit for unit in units if not unit["current"]]
+    assert replaced and replaced[0]["status"] == "replaced"
+    assert replaced[0]["owner"] == "ef" * 48
+
+
+def test_a_second_sender_partly_replaces_a_unit_and_the_status_says_so():
+    from tau_rule_units import units_of_rule
+    from tau_rules_view import _units
+
+    old = "always ( ( o26[t]:bv[24] = { 7 }:bv[24] && o27[t]:bv[24] = { 9 }:bv[24] ) )."
+    new = "always ( o26[t]:bv[24] = { 3 }:bv[24] )."
+    old_unit = units_of_rule(old)[0]
+    new_unit = units_of_rule(new)[0]
+    origins = [
+        {
+            "tx_hash": "44" * 32,
+            "unit_index": 0,
+            "unit_sha256": old_unit["unit_sha256"],
+            "unit_key": old_unit["unit_key"],
+            "unit_text": old_unit["unit_text"],
+            "sender": "aa" * 48,
+            "block_number": 3,
+            "stream_names": old_unit["stream_names"],
+        },
+        {
+            "tx_hash": "55" * 32,
+            "unit_index": 0,
+            "unit_sha256": new_unit["unit_sha256"],
+            "unit_key": new_unit["unit_key"],
+            "unit_text": new_unit["unit_text"],
+            "sender": "bb" * 48,
+            "block_number": 4,
+            "stream_names": new_unit["stream_names"],
+        },
+    ]
+    units, unmatched = _units(new, [], origins, 4)
+    assert unmatched == []
+    assert units[0]["status"] == "active"
+    assert units[0]["owner"] == "bb" * 48
+    partial = [unit for unit in units if not unit["current"]]
+    assert partial and partial[0]["status"] == "partly_replaced"
+    assert partial[0]["owner"] == "aa" * 48
+    assert partial[0]["streams"] == ["o26", "o27"]
 
 
 def test_an_already_implied_rule_is_accepted_but_takes_no_revision():
@@ -297,3 +452,106 @@ def test_a_clause_outcome_writes_the_historical_registry_row(temp_database):
 def _sha(text):
     import hashlib
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def test_an_accepted_rule_tx_writes_its_unit_origin(temp_database):
+    rule = "always ( o26[t]:bv[24] = { 7 }:bv[24] )."
+    sender = "cd" * 48
+    tx = {"tx_id": "origin-id", "tx_type": "user_tx",
+          "operations": {"0": rule}, "sender_pubkey": sender}
+    block = block_module.Block.create(
+        block_number=1, previous_hash="00" * 32, transactions=[tx],
+        proposer_pubkey="a" * 96, timestamp=1_700_000_001,
+    )
+    outcome = {
+        "path": "shared", "outcome": "ACCEPTED", "accepted": True,
+        "changed": True, "revision_taken": True,
+        "spec_revision_before": 0, "spec_revision_after": 1,
+    }
+    _commit(block, {block.tx_ids[0]: outcome})
+
+    rows = db.load_rule_unit_origins()
+    assert len(rows) == 1
+    assert rows[0]["tx_hash"] == block.tx_ids[0]
+    assert rows[0]["block_hash"] == block.block_hash
+    assert rows[0]["sender"] == sender
+    assert rows[0]["unit_key"] == "o26[t]:bv[24] = { 7 }:bv[24]"
+    assert rows[0]["unit_sha256"]
+    assert rows[0]["stream_names"] == ["o26"]
+    assert db.load_rule_unit_origins_for_tx(block.tx_ids[0]) == rows
+
+
+def test_a_rejected_rule_tx_writes_no_origin(temp_database):
+    rule = "always ( o26[t]:bv[24] = { 7 }:bv[24] )."
+    tx = {"tx_id": "rejected-id", "tx_type": "user_tx",
+          "operations": {"0": rule}, "sender_pubkey": "cd" * 48}
+    block = block_module.Block.create(
+        block_number=1, previous_hash="00" * 32, transactions=[tx],
+        proposer_pubkey="a" * 96, timestamp=1_700_000_001,
+    )
+    outcome = {
+        "path": "shared", "outcome": "REJECTED", "accepted": False,
+        "changed": False, "revision_taken": False,
+        "spec_revision_before": 0, "spec_revision_after": 0,
+    }
+    _commit(block, {block.tx_ids[0]: outcome})
+    assert db.load_rule_unit_origins() == []
+
+
+def test_a_failed_rule_change_is_listed_with_its_reason(monkeypatch, temp_database):
+    from tau_rules_view import _failed_changes_at
+
+    tx_hash = "66" * 32
+    block_hash = "77" * 32
+    sender = "cd" * 48
+    row = {
+        "tx_hash": tx_hash,
+        "block_hash": block_hash,
+        "tx_index": 0,
+        "outcome": "CLAUSE_REJECTED",
+        "accepted": False,
+        "detail": {
+            "action": "rejected",
+            "target_stream": 5,
+            "detail": "o5 clause ignored (does not build: bad body)",
+        },
+    }
+    monkeypatch.setattr(
+        db, "load_rule_outcomes_through", lambda *args, **kwargs: [row]
+    )
+    monkeypatch.setattr(
+        db, "get_block_by_hash",
+        lambda h: {"tx_ids": [tx_hash], "transactions": [{"sender_pubkey": sender}]},
+    )
+
+    failed = _failed_changes_at(1, block_hash)
+    assert len(failed) == 1
+    assert failed[0]["tx_hash"] == tx_hash
+    assert failed[0]["sender"] == sender
+    assert failed[0]["kind"] == 1
+    assert "does not build" in failed[0]["reason"]
+
+
+def test_the_view_reports_the_authority_chain_at_the_same_block():
+    from tau_rules_view import authority_chain
+
+    def clause(stream, body):
+        return {
+            "target_stream": stream,
+            "clause_body": body,
+            "sha256": _sha(body),
+            "tx_hash": f"tx-{stream}",
+            "block_number": 4,
+            "block_hash": "88" * 32,
+        }
+
+    clauses = [
+        clause(5, "policy"),
+        clause(0xFFFFFFFF, "guard"),
+        clause(0xFFFFFFFE, "r2 rule"),
+    ]
+    chain = authority_chain(clauses)
+    assert [row["level"] for row in chain] == [0, 1, 2]
+    assert [row["name"] for row in chain] == ["R0 policy", "R1 guard", "R2"]
+    assert all(row["block_number"] == 4 for row in chain)
+    assert all(row["tx_hash"] for row in chain)

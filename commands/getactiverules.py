@@ -46,15 +46,22 @@ def execute(raw_command: str, container):
     try:
         view = active_rules_view(account=account, height=height)
     except RulesViewUnavailable as exc:
+        reason = str(exc)
         return api_response.success_response(
             "getactiverules",
             {
                 "available": False,
-                "reason": str(exc),
+                "state": "rebuilding" if "rebuild" in reason.lower() else "unavailable",
+                "mismatch": "mismatch" in reason.lower(),
+                "verified": False,
+                "replay_only": False,
+                "reason": reason,
                 "height": height,
                 "account": account,
                 "running_spec": None,
                 "clauses": [],
+                "authority": [],
+                "failed": [],
             },
         )
 
