@@ -543,11 +543,39 @@ the height. The command is read-only and node-local. If the journal does not
 cover the height, it answers `available: false` with a reason rather than
 falling back to stored text.
 
+Each unit in `running_spec.units[]` names the sender of the accepted rule
+transaction that installed it (`owner`, `owners`, `mixed`), the `oN` streams it
+names, and a `status`:
+
+- `active`: the unit is in the running spec and no other current unit writes one of its streams.
+- `partly_replaced`: another unit now writes at least one of its streams, but not all.
+- `replaced`: every stream it wrote is now written by another unit, or its text is gone.
+- `shadowed`: another current unit writes the same streams; the answer reports both and does not decide which wins.
+- `unknown`: the journal or the origin table does not cover the unit.
+
+Ownership comes from the transaction sender, not the `i12` guard in the text.
+The origin row is written with the block in `rule_unit_origin_v1`. A unit with
+no origin row has `owner: null` and status `unknown`. `units_complete` is false
+when any current unit has no origin row.
+
+`failed[]` lists rule changes that were rejected at apply, with the sender, the
+reason and the change kind when known. They never entered the spec.
+
+`authority` is the account's present R0 policy, R1 guard and R2 to R4 rules at
+the same block, with the body and install transaction of each.
+
+The answer is `verified: true` only when the process's authoritative owner is
+active and the replayed journal head matches the latest commit record. If the
+owner is not active, the text is still served, marked `replay_only: true` with
+`verify_reason`; it does not fall back to stored text. A head mismatch answers
+`available: false` with `mismatch: true`.
+
 `gettxstatus <tx_hash>` adds `rule_outcome` to a confirmed rule transaction:
 `path` (`shared` or `clause`), `outcome`, `accepted`, `changed`,
 `revision_taken`, `spec_revision_before`, `spec_revision_after` and
-`spec_revision`. A transaction confirmed before outcome recording answers
-`{"status": "not_recorded"}`.
+`spec_revision`. A confirmed clause change also has `change_kind` and
+`judge_level`, saved at apply before the authority chain can move. A transaction
+confirmed before outcome recording answers `{"status": "not_recorded"}`.
 
 ## Policy guard
 
