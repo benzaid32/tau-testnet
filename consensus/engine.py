@@ -1200,7 +1200,7 @@ class TauConsensusEngine(TauEngine, ConsensusEngine):
         block_tx_ids = getattr(block, "tx_ids", None) or ()
         rule_outcomes = {}
         for index, tx in enumerate(block.transactions):
-            receipt_key = _receipt_lookup_key(tx, index)
+            receipt_key = tx_receipt_key(tx, index)
             outcome = (exec_result.receipts.get(receipt_key) or {}).get("rule_outcome")
             if not isinstance(outcome, dict):
                 continue
