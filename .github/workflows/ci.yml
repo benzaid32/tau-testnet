@@ -79,7 +79,8 @@ jobs:
 
       - name: Run real-Tau consensus suite
         run: >
-          docker run --rm -e TAU_FORCE_TEST=0 -w /app/tau-testnet tau-node:ci
+          docker run --rm -e TAU_FORCE_TEST=0 -w /app/tau-testnet
+          --mount "type=bind,source=$GITHUB_WORKSPACE/web-wallet,target=/app/tau-testnet/web-wallet,readonly" tau-node:ci
           sh -c "
           python scripts/generate_miner_keys.py &&
           python scripts/gen_genesis.py --validator-privkey \"\$(cat test_miner.key)\" --out data/genesis.json &&
