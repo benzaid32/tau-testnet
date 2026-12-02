@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 import config
 import block as block_module
+import tau_rule_units
 from consensus.lanes import LANE_FAST, LANE_SLOW, classify_lane_payload
 from errors import DatabaseError
 
@@ -412,6 +413,33 @@ def init_db():
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_rule_outcomes_block "
                 "ON rule_outcomes_v1(block_hash);"
+            )
+            # Who wrote each top level unit of a rule transaction, and which
+            # output streams it names. Ownership is the transaction sender, not
+            # the i12 guard inside the text. Node-local and re-derived by replay,
+            # like rule_outcomes_v1: a reorged block's rows are not the canonical
+            # block a query resolves to. Additive table, no schema bump.
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS rule_unit_origin_v1 (
+                    tx_hash      TEXT NOT NULL,
+                    unit_index   INTEGER NOT NULL,
+                    block_hash   TEXT NOT NULL,
+                    block_number INTEGER,
+                    unit_sha256  TEXT NOT NULL,
+                    unit_key     TEXT NOT NULL,
+                    unit_text    TEXT NOT NULL,
+                    sender       TEXT NOT NULL,
+                    stream_names TEXT NOT NULL DEFAULT '[]',
+                    PRIMARY KEY (tx_hash, unit_index)
+                );
+            ''')
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_rule_unit_origin_sha "
+                "ON rule_unit_origin_v1(unit_sha256);"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_rule_unit_origin_block "
+                "ON rule_unit_origin_v1(block_hash);"
             )
             # Clause changes in commit order, so a wallet can ask what its
             # policy was at a height even after a later registration replaced it.
@@ -1003,6 +1031,101 @@ def get_rule_outcome(tx_hash: str, block_hash: str) -> Optional[Dict]:
         "spec_revision": row[7],
     })
     return detail
+
+
+def _origin_from_row(row) -> Dict:
+    try:
+        streams = json.loads(row[8] or "[]")
+    except Exception:
+        streams = []
+    return {
+        "tx_hash": row[0],
+        "unit_index": int(row[1]),
+        "block_hash": row[2],
+        "block_number": row[3],
+        "unit_sha256": row[4],
+        "unit_key": row[5],
+        "unit_text": row[6],
+        "sender": row[7],
+        "stream_names": [str(name) for name in streams]
+        if isinstance(streams, list) else [],
+    }
+
+
+def load_rule_unit_origins() -> List[Dict]:
+    """Every recorded unit origin, newest block first.
+
+    The view matches these rows to the units of the running spec by normalized
+    key, then by output stream names when a later rule replaced part of a unit.
+    A reorged-out row stays in the table; the view filters it by canonical block
+    hash before using it.
+    """
+    global _db_conn
+    if _db_conn is None:
+        init_db()
+    with _db_lock:
+        cur = _db_conn.cursor()
+        cur.execute(
+            'SELECT tx_hash, unit_index, block_hash, block_number, unit_sha256, '
+            'unit_key, unit_text, sender, stream_names FROM rule_unit_origin_v1 '
+            'ORDER BY block_number DESC, tx_hash, unit_index'
+        )
+        rows = cur.fetchall()
+    return [_origin_from_row(row) for row in rows]
+
+
+def load_rule_outcomes_through(block_number: int,
+                               head_hash: str | None = None) -> List[Dict]:
+    """Recorded rule outcomes at or before a height, canonical blocks only.
+
+    A rejected rule change never enters the spec, so the running text cannot
+    show it. This read is how the view lists it with the reason the engine gave.
+    """
+    global _db_conn
+    if _db_conn is None:
+        init_db()
+    with _db_lock:
+        cur = _db_conn.cursor()
+        cur.execute(
+            'SELECT tx_hash, block_hash, tx_index, outcome, accepted, detail '
+            'FROM rule_outcomes_v1'
+        )
+        rows = cur.fetchall()
+    canonical = canonical_block_hashes_through(block_number, head_hash)
+    out = []
+    for row in rows:
+        if row[1] not in canonical:
+            continue
+        try:
+            detail = json.loads(row[5] or "{}")
+        except Exception:
+            detail = {}
+        out.append({
+            "tx_hash": row[0],
+            "block_hash": row[1],
+            "tx_index": int(row[2]),
+            "outcome": row[3],
+            "accepted": bool(row[4]),
+            "detail": detail if isinstance(detail, dict) else {},
+        })
+    return out
+
+
+def load_rule_unit_origins_for_tx(tx_hash: str) -> List[Dict]:
+    """The units one rule transaction installed, in its own order."""
+    global _db_conn
+    if _db_conn is None:
+        init_db()
+    with _db_lock:
+        cur = _db_conn.cursor()
+        cur.execute(
+            'SELECT tx_hash, unit_index, block_hash, block_number, unit_sha256, '
+            'unit_key, unit_text, sender, stream_names FROM rule_unit_origin_v1 '
+            'WHERE tx_hash = ? ORDER BY unit_index',
+            (tx_hash,),
+        )
+        rows = cur.fetchall()
+    return [_origin_from_row(row) for row in rows]
 
 
 def canonical_block_hashes_through(block_number: int,
@@ -2369,6 +2492,43 @@ def _write_rule_outcomes(cur, new_block, rule_outcomes) -> None:
                 (
                     new_block.block_hash, new_block.header.block_number, tx_hash,
                     str(acceptor), int(stream), str(action), body,
+                ),
+            )
+    # Ownership of a unit comes from the transaction that carried it. The i12
+    # guard inside a shared rule is text, not a signer, so it cannot answer who
+    # installed the unit. Only accepted rule transactions write origin rows.
+    transactions = getattr(new_block, "transactions", None) or []
+    for index, tx in enumerate(transactions):
+        if index >= len(tx_hashes):
+            break
+        tx_hash = tx_hashes[index]
+        outcome = rule_outcomes.get(tx_hash)
+        if outcome is None:
+            outcome = rule_outcomes.get(str(index))
+        if not isinstance(outcome, dict) or not outcome.get("accepted"):
+            continue
+        if outcome.get("path") != "shared":
+            # Clause registrations live in their own registry and are not
+            # accumulated into the running spec this view reconstructs.
+            continue
+        operations = tx.get("operations") if isinstance(tx, dict) else None
+        rule_text = operations.get("0") if isinstance(operations, dict) else None
+        if not isinstance(rule_text, str) or not rule_text.strip():
+            continue
+        sender = tx.get("sender_pubkey") if isinstance(tx, dict) else None
+        if not isinstance(sender, str) or not sender.strip():
+            continue
+        for unit in tau_rule_units.units_of_rule(rule_text):
+            cur.execute(
+                'INSERT OR REPLACE INTO rule_unit_origin_v1 '
+                '(tx_hash, unit_index, block_hash, block_number, unit_sha256, '
+                ' unit_key, unit_text, sender, stream_names) '
+                'VALUES (?,?,?,?,?,?,?,?,?)',
+                (
+                    tx_hash, int(unit["unit_index"]), new_block.block_hash,
+                    int(new_block.header.block_number), unit["unit_sha256"],
+                    unit["unit_key"], unit["unit_text"], sender.lower(),
+                    json.dumps(unit["stream_names"]),
                 ),
             )
 

@@ -21,6 +21,7 @@ import threading
 import db
 import tau_allocator
 import tau_authority
+import tau_defs
 import tau_journal
 import tau_reconstruction
 import tau_session
@@ -56,79 +57,171 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
 
-def _always_body(text: str) -> str:
-    """The inside of the outermost ``always (...).`` wrapper, if there is one."""
-    text = (text or "").strip()
-    if not text.lower().startswith("always"):
-        return text
-    start = text.find("(")
-    if start < 0:
-        return text
-    depth = 0
-    for index in range(start, len(text)):
-        char = text[index]
-        if char == "(":
-            depth += 1
-        elif char == ")":
-            depth -= 1
-            if depth == 0:
-                return text[start + 1:index].strip()
-    return text[start + 1:].strip()
+from tau_rule_units import (
+    always_body,
+    normalize_unit,
+    split_and,
+    stream_names,
+    unit_key,
+    unit_sha256,
+)
 
-
-def _split_and(text: str) -> list[str]:
-    """Split a conjunction on ``&&`` that is not inside brackets."""
-    parts = []
-    start = 0
-    depth = 0
-    index = 0
-    while index < len(text):
-        char = text[index]
-        if char in "([{":
-            depth += 1
-        elif char in ")]}":
-            depth = max(0, depth - 1)
-        elif char == "&" and depth == 0 and text[index:index + 2] == "&&":
-            parts.append(text[start:index].strip())
-            start = index + 2
-            index += 1
-        index += 1
-    parts.append(text[start:].strip())
-    return [part for part in parts if part]
-
-
-def _unit_key(text: str) -> tuple[str, ...]:
-    return tuple(sorted(" ".join(part.split()) for part in _split_and(_always_body(text))))
-
-
-#: The i12 guard a shared rule uses to scope itself to its sender.
+#: The i12 guard a shared rule uses to scope itself to its sender. It is text,
+#: not a signer, so it never decides ownership. It is reported as a condition.
 _ACCOUNT_GUARD = re.compile(
     r"i12\s*\[\s*t\s*\]\s*:\s*bv\s*\[\s*384\s*\]\s*=\s*\{\s*#x([0-9a-fA-F]+)\s*\}"
 )
 
 
-def _units(text: str, entries) -> tuple[list[dict], list[int]]:
-    """Top-level conjuncts, with a journal rule attached when one matches."""
-    by_rule = {}
+def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], list[int]]:
+    """Top level conjuncts, with the transaction that wrote each one.
+
+    Ownership is the sender of the accepted rule transaction. The i12 guard in
+    the text is not a signer, so it is not used. A unit with no origin row says
+    ``owner_unknown`` instead of guessing from the text.
+
+    Units that a later rule replaced are still reported: their text is no longer
+    in the running spec, but the origin row says who wrote them and which
+    streams they named. That is what lets the answer show a partial replacement
+    instead of only the survivors.
+    """
+    origins = list(origins or [])
+    by_key = {}
+    by_stream = {}
+    for origin in origins:
+        key = origin.get("unit_key")
+        if key:
+            by_key.setdefault(key, []).append(origin)
+        for name in (origin.get("stream_names") or []):
+            by_stream.setdefault(name, []).append(origin)
+
+    source_by_key = {}
     for entry in entries:
         rule_text = entry.get("rule_text")
         if rule_text:
-            by_rule.setdefault(_unit_key(rule_text), rule_text)
-    units = []
-    unmatched = []
-    for index, unit in enumerate(_split_and(_always_body(text))):
-        source = by_rule.get(_unit_key(unit))
-        if source is None:
-            unmatched.append(index)
-        guard = _ACCOUNT_GUARD.search(unit)
-        units.append({
+            source_by_key.setdefault(unit_key(rule_text), rule_text)
+
+    parts = split_and(always_body(text))
+    normalized = [normalize_unit(part) for part in parts]
+    streams = [set(stream_names(part)) for part in parts]
+    current_streams = set().union(*streams) if streams else set()
+
+    def _unique_newest(rows):
+        seen = set()
+        unique = []
+        for origin in sorted(
+            rows,
+            key=lambda o: (o.get("block_number") or 0, o.get("tx_hash") or ""),
+            reverse=True,
+        ):
+            ident = (origin.get("tx_hash"), origin.get("unit_index"))
+            if ident in seen:
+                continue
+            seen.add(ident)
+            unique.append(origin)
+        return unique
+
+    rows = []
+    matched = set()
+    for index, part in enumerate(parts):
+        matches = by_key.get(normalized[index], [])
+        if matches:
+            related = matches
+            for origin in matches:
+                matched.add((origin.get("tx_hash"), origin.get("unit_index")))
+        else:
+            related = _unique_newest([
+                origin for name in streams[index] for origin in by_stream.get(name, [])
+            ])
+        owners = sorted({o["sender"] for o in related if o.get("sender")})
+        installed = [o.get("block_number") for o in related
+                     if o.get("block_number") is not None]
+        guard = _ACCOUNT_GUARD.search(part)
+        rows.append({
             "index": index,
-            "sha256": sha256_text(unit),
-            "text": unit,
-            "source_rule_sha256": sha256_text(source) if source else None,
-            "account": guard.group(1).lower() if guard else None,
+            "sha256": unit_sha256(part),
+            "text": part,
+            "source_rule_sha256": (
+                sha256_text(source_by_key[unit_key(part)])
+                if unit_key(part) in source_by_key else None
+            ),
+            "status": "active" if matches else ("partly_replaced" if related else "unknown"),
+            "owners": owners,
+            "owner": owners[0] if len(owners) == 1 else None,
+            "mixed": len(owners) > 1,
+            "streams": sorted(streams[index], key=lambda name: int(name[1:])),
+            "guard": guard.group(1).lower() if guard else None,
+            "conditional": bool(guard),
+            "replaced_by": sorted({
+                o.get("tx_hash") for o in related
+                if o.get("tx_hash") and o.get("unit_key") != normalized[index]
+            }),
+            "installed_at": max(installed) if installed else None,
+            "current": True,
         })
-    return units, unmatched
+
+    # A guarded unit can write the same streams as an earlier one. The engine
+    # keeps both, and the answer must say the unit is conditional rather than
+    # calling either one the only writer.
+    for row in rows:
+        others = [other for other in rows if other is not row]
+        overlap = [
+            other for other in others
+            if set(other["streams"]) & set(row["streams"])
+        ]
+        if row["status"] == "active" and overlap:
+            row["status"] = "shadowed"
+        elif row["status"] == "partly_replaced" and row["streams"] and all(
+            any(name in other["streams"] for other in others)
+            for name in row["streams"]
+        ):
+            row["status"] = "replaced"
+
+    # Historical units: origins whose text is no longer a current conjunct.
+    current_keys = set(normalized)
+    seen = set()
+    next_index = len(parts)
+    for origin in sorted(
+        origins,
+        key=lambda o: (o.get("block_number") or 0, o.get("tx_hash") or "", o.get("unit_index") or 0),
+        reverse=True,
+    ):
+        key = origin.get("unit_key")
+        ident = (origin.get("tx_hash"), origin.get("unit_index"))
+        if not key or key in current_keys or ident in seen:
+            continue
+        seen.add(ident)
+        ostreams = set(origin.get("stream_names") or [])
+        if ostreams and ostreams & current_streams:
+            status = "partly_replaced" if not ostreams <= current_streams else "replaced"
+        else:
+            status = "replaced"
+        old_text = origin.get("unit_text") or ""
+        guard = _ACCOUNT_GUARD.search(old_text)
+        rows.append({
+            "index": next_index,
+            "sha256": origin.get("unit_sha256"),
+            "text": old_text,
+            "source_rule_sha256": (
+                sha256_text(source_by_key[unit_key(old_text)])
+                if unit_key(old_text) in source_by_key else None
+            ),
+            "status": status,
+            "owners": [origin["sender"]] if origin.get("sender") else [],
+            "owner": origin.get("sender"),
+            "mixed": False,
+            "streams": sorted(ostreams, key=lambda name: int(name[1:])),
+            "guard": guard.group(1).lower() if guard else None,
+            "conditional": bool(guard),
+            "replaced_by": [],
+            "installed_at": origin.get("block_number"),
+            "current": False,
+        })
+        next_index += 1
+
+    unmatched = [row["index"] for row in rows
+                 if row["current"] and row["status"] == "unknown"]
+    return rows, unmatched
 
 
 def _full_width_plan(entries) -> tau_reconstruction.RepresentationPlan:
@@ -160,6 +253,59 @@ def _full_width_plan(entries) -> tau_reconstruction.RepresentationPlan:
         interned=frozenset(),
         plain=frozenset(planned.interned | planned.plain),
     )
+
+
+def _origins_at(height: int) -> list[dict]:
+    """Unit origins that are on the canonical chain at or before `height`.
+
+    A reorged-out block keeps its rows, so the row's own block hash must be on
+    the canonical path. The stream names were saved at apply, so a read does not
+    parse the text again.
+    """
+    try:
+        canonical = db.canonical_block_hashes_through(height)
+    except Exception:
+        # A node with no canonical chain record cannot confirm any origin. The
+        # text is still served; ownership says unknown rather than guessing.
+        return []
+    try:
+        origins = db.load_rule_unit_origins()
+    except Exception:
+        return []
+    out = []
+    for row in origins:
+        if row.get("block_hash") not in canonical:
+            continue
+        if row.get("block_number") is not None and int(row["block_number"]) > height:
+            continue
+        out.append(row)
+    return out
+
+
+def _owner_verification(at_head: bool, journal_head, latest: dict):
+    """(verified, replay_only, reason) for the replayed head.
+
+    The replay is always served. `verified` is true only when the head view
+    replayed the journal head in the latest commit record and the process owner
+    is active. A mismatch is not a replay-only answer: the text may belong to a
+    branch the node no longer enforces, so it is refused.
+    """
+    if not at_head or latest.get("journal_head") is None:
+        return True, False, None
+    if journal_head != latest["journal_head"]:
+        raise RulesViewUnavailable(
+            "mismatch: the replayed journal head is not the committed head"
+        )
+    owner = tau_authority.current_owner()
+    owner_state = getattr(owner, "state", None) if owner is not None else None
+    if owner is None:
+        return (
+            False, True,
+            "the authoritative owner is not initialized in this process",
+        )
+    if owner_state != tau_authority.ACTIVE:
+        return False, True, f"the authoritative owner is {owner_state}"
+    return True, False, None
 
 
 def canonical_spec_at(height: int | None = None) -> dict:
@@ -209,6 +355,11 @@ def canonical_spec_at(height: int | None = None) -> dict:
     block_hash = block.get("block_hash") or block.get("hash")
     journal_head = entries[-1]["link"] if entries else None
     journal_sequence = entries[-1]["seq"] if entries else 0
+    latest = snapshot.get("latest_commit") or {}
+    at_head = target == snapshot.get("latest_height")
+    verified, replay_only, verify_reason = _owner_verification(
+        at_head, journal_head, latest
+    )
     cache_key = (
         block_hash, journal_sequence, journal_head, sha256_text(baseline),
     )
@@ -255,7 +406,7 @@ def canonical_spec_at(height: int | None = None) -> dict:
         raise RulesViewUnavailable(
             f"the evaluator at #{target} returned an empty specification"
         )
-    units, unmatched = _units(text, entries)
+    units, unmatched = _units(text, entries, _origins_at(target), target)
     result = {
         "text": text,
         "sha256": sha256_text(text),
@@ -266,6 +417,9 @@ def canonical_spec_at(height: int | None = None) -> dict:
         "journal_head": journal_head,
         "journal_sequence": journal_sequence,
         "source": "committed_journal.fresh_engine",
+        "verified": verified,
+        "replay_only": replay_only,
+        "verify_reason": verify_reason,
         "units": units,
         "unmatched": unmatched,
     }
@@ -361,6 +515,84 @@ def clauses_at(account: str | None, height: int, head: dict | None = None) -> di
     return {"clauses": out, "source": source, "complete": complete}
 
 
+def authority_chain(clauses: list[dict]) -> list[dict]:
+    """Label the account's authority rules by level, from the clause rows.
+
+    Main has R0 at the policy stream, R1 at the guard index, and R2 to R4 below
+    it. The view does not evaluate them. It reports which are present at the
+    same block, with the transaction that installed each one.
+    """
+    by_stream = {int(row["target_stream"]): row for row in clauses}
+    out = []
+
+    def _row(level, name, stream):
+        row = by_stream.get(stream)
+        if row is None:
+            return
+        out.append({
+            "level": level,
+            "name": name,
+            "target_stream": stream,
+            "clause_body": row.get("clause_body"),
+            "sha256": row.get("sha256"),
+            "tx_hash": row.get("tx_hash"),
+            "block_number": row.get("block_number"),
+            "block_hash": row.get("block_hash"),
+        })
+
+    _row(0, "R0 policy", tau_defs.USER_POLICY_STREAM_INDEX)
+    _row(1, "R1 guard", tau_defs.RULE_CHANGE_GUARD_INDEX)
+    for level in range(2, tau_defs.MAX_AUTHORITY_LEVELS + 1):
+        _row(level, f"R{level}", tau_defs.authority_index(level))
+    return out
+
+
+def _change_kind(target_stream, action) -> int | None:
+    """The main change kind for a target stream and an action, if known."""
+    if not isinstance(target_stream, int):
+        return None
+    revoking = action == "revoked"
+    if target_stream == tau_defs.USER_POLICY_STREAM_INDEX:
+        return (tau_defs.RULE_CHANGE_KIND_REVOKE_POLICY if revoking
+                else tau_defs.RULE_CHANGE_KIND_SET_POLICY)
+    level = tau_defs.authority_level(target_stream)
+    if level is None:
+        return None
+    return tau_defs.authority_kind("revoke" if revoking else "set", level)
+
+
+def _failed_changes_at(height: int, head_hash: str) -> list[dict]:
+    """Rule changes that did not take effect, with the sender and the reason."""
+    try:
+        outcomes = db.load_rule_outcomes_through(height, head_hash)
+    except Exception:
+        return []
+    out = []
+    for row in outcomes:
+        if row["accepted"]:
+            continue
+        detail = row.get("detail") or {}
+        block = db.get_block_by_hash(row["block_hash"]) or {}
+        ids = block.get("tx_ids") or []
+        txs = block.get("transactions") or []
+        sender = None
+        if row["tx_hash"] in ids and len(ids) == len(txs):
+            tx = txs[ids.index(row["tx_hash"])]
+            if isinstance(tx, dict):
+                sender = tx.get("sender_pubkey")
+        out.append({
+            "tx_hash": row["tx_hash"],
+            "block_hash": row["block_hash"],
+            "sender": sender,
+            "outcome": row["outcome"],
+            "kind": _change_kind(detail.get("target_stream"), detail.get("action")),
+            "action": detail.get("action"),
+            "target_stream": detail.get("target_stream"),
+            "reason": detail.get("reason") or detail.get("detail"),
+        })
+    return out
+
+
 def active_rules_view(account: str | None = None, height: int | None = None) -> dict:
     """The running spec and clause registry, both at one canonical block.
 
@@ -379,17 +611,30 @@ def active_rules_view(account: str | None = None, height: int | None = None) -> 
         after = db.get_canonical_head()
         after_hash = (after or {}).get("block_hash") or (after or {}).get("hash")
         if spec["head_hash"] == head_hash == after_hash:
+            failed = _failed_changes_at(target, head_hash)
+            if account:
+                failed = [row for row in failed
+                          if row["sender"] == account.lower()]
             return {
                 "height": target,
                 "block_hash": spec["block_hash"],
                 "running_spec": spec,
                 "clauses": clause_state["clauses"],
+                "authority": (
+                    authority_chain(clause_state["clauses"]) if account else []
+                ),
+                "failed": failed,
                 "clauses_source": clause_state["source"],
                 "clauses_complete": clause_state["complete"],
                 "clauses_note": (
                     None if clause_state["complete"] else
                     "clause history does not cover this height; the list is partial"
                 ),
+                "units_complete": not spec["unmatched"],
+                "limits": {
+                    "cache_entries": _SPEC_CACHE_MAX,
+                    "origin_rows": "one per unit per accepted rule tx",
+                },
                 "account": account.lower() if isinstance(account, str) else None,
             }
     raise RulesViewUnavailable(

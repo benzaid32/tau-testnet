@@ -206,7 +206,7 @@ def test_a_second_process_and_a_replay_give_the_same_text_and_hash(temp_database
     assert _child_view(temp_database) == expected
 
 
-def test_an_older_height_reconstructs_the_spec_that_ran_then(temp_database):
+def test_an_earlier_block_answer_matches_the_journal_prefix(temp_database):
     rows, live_text, plan = _record([PROBE_A, PROBE_B])
     _commit(temp_database, rows, plan, [1, 1])
 
@@ -223,7 +223,7 @@ def test_an_older_height_reconstructs_the_spec_that_ran_then(temp_database):
     assert head["sha256"] != old["running_spec"]["sha256"]
 
 
-def test_historical_clauses_ignore_rows_from_a_reorged_block(temp_database):
+def test_a_reorg_changes_the_answer_to_the_new_canonical_chain(temp_database):
     rows, _live_text, plan = _record([PROBE_A, PROBE_B])
     _commit(temp_database, rows, plan, [1, 1])
 
@@ -260,7 +260,7 @@ def test_the_command_is_a_read_only_envelope_over_the_same_view(temp_database):
     assert bad["error"]["code"] == "INVALID_PARAMS"
 
 
-def test_no_journal_means_unavailable_not_the_stored_text(temp_database):
+def test_a_rebuild_answers_unavailable_not_the_stored_text(temp_database):
     # A canonical block with no commit record at all: there is no history to
     # rebuild from, so the answer must be "unavailable", never a guess.
     block = Block.create(

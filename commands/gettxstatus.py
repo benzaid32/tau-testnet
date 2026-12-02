@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 
 import api_response
 import block as block_module
+import tau_defs
 from consensus.approvals import RULE_CHANGE_TX_TYPES
 from consensus.rule_offers import RULE_OFFER_TX_TYPES
 
@@ -46,6 +47,44 @@ def _iso_from_seconds(secs) -> str:
         return datetime.fromtimestamp(int(secs), tz=timezone.utc).isoformat()
     except Exception:
         return ""
+
+
+def _clause_change_fields(outcome: dict) -> dict:
+    """The change kind and the authority level that judged a clause change.
+
+    Apply records both, because the judge is chosen against the pre-change
+    authority chain. This helper keeps the recorded values and only derives a
+    value for an old row that predates them.
+    """
+    fields = {}
+    if isinstance(outcome.get("change_kind"), int):
+        fields["change_kind"] = outcome["change_kind"]
+    if isinstance(outcome.get("judge_level"), int):
+        fields["judge_level"] = outcome["judge_level"]
+    if fields:
+        return fields
+    target = outcome.get("target_stream")
+    if not isinstance(target, int):
+        return {}
+    action = str(outcome.get("action") or "")
+    revoking = action == "revoked"
+    if target == tau_defs.USER_POLICY_STREAM_INDEX:
+        return {
+            "change_kind": (
+                tau_defs.RULE_CHANGE_KIND_REVOKE_POLICY if revoking
+                else tau_defs.RULE_CHANGE_KIND_SET_POLICY
+            ),
+            "judge_level": 1,
+        }
+    level = tau_defs.authority_level(target)
+    if level is None:
+        return {}
+    return {
+        "change_kind": tau_defs.authority_kind(
+            "revoke" if revoking else "set", level
+        ),
+        "judge_level": level + 1,
+    }
 
 
 def _rule_outcome_fields(db, tx_hash: str, block_hash: str) -> dict:
@@ -76,6 +115,9 @@ def _rule_outcome_fields(db, tx_hash: str, block_hash: str) -> dict:
         if not is_rule:
             return {}
         outcome = db.get_rule_outcome(tx_hash, block_hash)
+        if isinstance(outcome, dict) and outcome.get("path") == "clause":
+            outcome = dict(outcome)
+            outcome.update(_clause_change_fields(outcome))
         return {"rule_outcome": outcome or {"status": "not_recorded"}}
     except Exception:
         logger.exception("Failed to resolve rule outcome for %s", tx_hash)
