@@ -770,7 +770,14 @@ For a wallet view that accounts for queued sends, use the additive commands
   `clauses` is the clause registry at that height (persisted at the head,
   replayed from clause history for an older height). If the journal does not
   cover the height, the answer is `available: false` with a reason rather than a
-  guess from stored text.
+  guess from stored text. Each unit carries the sender that installed it, its
+  `oN` streams and a `status` (`active`, `partly_replaced`, `replaced`,
+  `shadowed` or `unknown`). Ownership comes from the transaction sender, not
+  the `i12` guard. `failed[]` lists rule changes that were rejected at apply.
+  `authority` lists the account's R0 policy, R1 guard and R2 to R4 rules at the
+  same height. The answer is `verified` only when the process owner is active
+  and the replayed journal head matches the commit record; otherwise it is
+  served with `replay_only` and a reason.
 
 `sendtx` returns the computed `tx_hash` in its success `data`, so a wallet can
 poll `gettxstatus` immediately after queuing. When a block seals the transaction
