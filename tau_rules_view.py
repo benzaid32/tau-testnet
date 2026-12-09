@@ -58,11 +58,10 @@ def sha256_text(text: str) -> str:
 
 
 from tau_rule_units import (
-    always_body,
+    assignment_fragments,
     normalize_unit,
-    split_and,
+    running_parts,
     stream_names,
-    unit_key,
     unit_sha256,
 )
 
@@ -71,6 +70,17 @@ from tau_rule_units import (
 _ACCOUNT_GUARD = re.compile(
     r"i12\s*\[\s*t\s*\]\s*:\s*bv\s*\[\s*384\s*\]\s*=\s*\{\s*#x([0-9a-fA-F]+)\s*\}"
 )
+
+
+def _kept_inside(text: str, normalized_parts: list[str]) -> int | None:
+    """The current unit that keeps one of the unit's output assignments."""
+    fragments = assignment_fragments(text)
+    if not fragments:
+        return None
+    for index, part in enumerate(normalized_parts):
+        if any(fragment in part for fragment in fragments):
+            return index
+    return None
 
 
 def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], list[int]]:
@@ -82,8 +92,12 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
     in force but its owner is null; the view does not guess an owner from the
     output streams.
 
-    Units whose text is no longer in the engine's rebuilt spec are reported as
-    ``not_in_force``. Their origin row still says who wrote them and when. The
+    Units whose text is no longer a top level conjunct of the engine's rebuilt
+    spec are reported from the engine text too. If an output assignment the
+    unit wrote is still present verbatim inside a current unit, the status is
+    ``partly_replaced`` and ``kept_inside`` names that unit; its ``holds`` is
+    false because the whole unit is not unconditional. Otherwise the status is
+    ``not_in_force``. The origin row still says who wrote it and when. The
     engine text, not a stream label, decides the status.
     """
     origins = list(origins or [])
@@ -97,10 +111,10 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
     for entry in entries:
         rule_text = entry.get("rule_text")
         if rule_text:
-            for part in split_and(always_body(rule_text)):
+            for part in running_parts(rule_text):
                 source_by_key.setdefault(normalize_unit(part), rule_text)
 
-    parts = split_and(always_body(text))
+    parts = running_parts(text)
     normalized = [normalize_unit(part) for part in parts]
     streams = [set(stream_names(part)) for part in parts]
 
@@ -138,6 +152,8 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
             "guard": guard.group(1).lower() if guard else None,
             "conditional": bool(guard),
             "overlaps": [],
+            "kept_inside": None,
+            "holds": True,
             "installed_at": max(installed) if installed else None,
             "current": True,
         })
@@ -152,8 +168,9 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
         ]
 
     # Historical units: origins whose exact text is not a current conjunct.
-    # Their status is not_in_force because the engine text no longer contains
-    # them. The origin row still names the sender and the install block.
+    # If an output assignment they wrote is still present inside a current
+    # unit, they are partly replaced and that unit is named. Otherwise they
+    # are not in force. The origin row still names the sender and the block.
     current_keys = set(normalized)
     seen = set()
     next_index = len(parts)
@@ -169,6 +186,7 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
         seen.add(ident)
         old_text = origin.get("unit_text") or ""
         guard = _ACCOUNT_GUARD.search(old_text)
+        kept_inside = _kept_inside(old_text, normalized)
         rows.append({
             "index": next_index,
             "sha256": origin.get("unit_sha256"),
@@ -177,7 +195,7 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
                 sha256_text(source_by_key[normalize_unit(old_text)])
                 if normalize_unit(old_text) in source_by_key else None
             ),
-            "status": "not_in_force",
+            "status": "partly_replaced" if kept_inside is not None else "not_in_force",
             "owners": [origin["sender"]] if origin.get("sender") else [],
             "owner": origin.get("sender"),
             "mixed": False,
@@ -186,6 +204,8 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
             "guard": guard.group(1).lower() if guard else None,
             "conditional": bool(guard),
             "overlaps": [],
+            "kept_inside": kept_inside,
+            "holds": False,
             "installed_at": origin.get("block_number"),
             "current": False,
         })

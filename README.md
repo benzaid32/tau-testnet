@@ -797,15 +797,22 @@ For a wallet view that accounts for queued sends, use the additive commands
   replayed from clause history for an older height). If the journal does not
   cover the height, the answer is `available: false` with a reason rather than a
   guess from stored text. Each unit carries the sender that installed it, its
-  `oN` streams, a `status` (`in_force` or `not_in_force`), whether it is
-  `conditional` with a `guard`, and `overlaps[]`. `in_force` means the exact unit
-  text is a top level conjunct of the rebuilt engine text. A guarded unit is still
-  in force; the guard says when it applies. `overlaps[]` lists current units that
-  name the same output stream, without changing either status. Ownership comes
-  from the transaction sender, not the `i12` guard. A unit is matched to its origin
-  by exact normalized text only; if two accounts sent the same text, `owners`
-  lists both and `mixed` is true. `failed[]` lists rule changes that were rejected
-  at apply.
+  `oN` streams, a `status` (`in_force`, `partly_replaced` or `not_in_force`),
+  `holds`, `kept_inside`, whether it is `conditional` with a `guard`, and
+  `overlaps[]`. `in_force` means the exact unit text is a top level conjunct of
+  the rebuilt engine text; `holds` is true. `partly_replaced` means one of the
+  unit's plain output assignments is still present verbatim inside a current
+  unit but the whole unit is not a top level conjunct; `kept_inside` is that
+  unit's index and `holds` is false. `not_in_force` means neither. A guarded
+  later rule can make the engine print a disjunction of branches. The view
+  reports that disjunction as one current unit. If its exact text does not match
+  an origin row, it is in `unmatched[]` and `units_complete` is false; the view
+  does not guess a branch owner. `overlaps[]` lists current units that name the
+  same output stream, without changing either status. Ownership comes from the
+  transaction sender, not the `i12` guard. A unit is matched to its origin by
+  exact normalized text only; if two accounts sent the same text, `owners` lists
+  both and `mixed` is true. `failed[]` lists rule changes that were rejected at
+  apply.
   `authority` lists the account's R0 policy, R1 guard and R2 to R4 rules at the
   same height. The answer is `verified` only when the process owner is active
   and the replayed journal head matches the commit record; otherwise it is

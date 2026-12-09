@@ -548,15 +548,22 @@ transaction that installed it (`owner`, `owners`, `mixed`), the `oN` streams it
 names, and a `status`:
 
 - `in_force`: the exact normalized unit text is a top level conjunct of the
-  rebuilt engine text. A guarded unit is still `in_force`; `conditional` is true
-  and `guard` names the account. The guard limits when it applies, not whether
-  the engine keeps it.
-- `not_in_force`: the unit text is no longer in the rebuilt engine text. The
-  origin row still names the sender and the install block.
+  rebuilt engine text; `holds` is true.
+- `partly_replaced`: one of the unit's plain output assignments is still present
+  verbatim inside a current unit, but the whole unit is not a top level
+  conjunct. `kept_inside` names that current unit and `holds` is false.
+- `not_in_force`: neither the unit text nor one of its plain output assignments
+  is in the rebuilt engine text. The origin row still names the sender and the
+  install block.
+
+A guarded later rule can make the engine print a disjunction of branches. The
+view reports that disjunction as one current unit. If its exact text does not
+match an origin row, it is in `unmatched[]` and `units_complete` is false; the
+view does not guess a branch owner. The origin rules whose assignments are
+inside it are `partly_replaced`.
 
 `overlaps[]` lists the other current units that name at least one of the same
-output streams. It is information, not a status: a later guarded unit does not
-remove an earlier unit outside its guard, so both stay `in_force`.
+output streams. It is information, not a status.
 
 Ownership comes from the transaction sender, not the `i12` guard in the text.
 The origin row is written with the block in `rule_unit_origin_v1`. A unit is
