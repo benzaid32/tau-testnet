@@ -38,6 +38,12 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PROBE_A = "always ( o26[t]:bv[24] = { 7 }:bv[24] && o27[t]:bv[24] = { 9 }:bv[24] )."
 PROBE_B = "always ( o26[t]:bv[24] = { 3 }:bv[24] )."
+GUARD_ACCOUNT = "ab" * 48
+PROBE_GUARD_BASE = "always ( o26[t]:bv[24] = { 7 }:bv[24] )."
+PROBE_GUARDED = (
+    "always ( ( i12[t]:bv[384] = { #x" + GUARD_ACCOUNT + " }:bv[384] ) -> "
+    "( o26[t]:bv[24] = { 3 }:bv[24] ) )."
+)
 
 
 def _plan(rules):
@@ -507,3 +513,23 @@ def test_engine_apply_records_the_shared_revision_then_status_serves_it(temp_dat
     finally:
         session.dispose()
         sender_policy.set_evaluator("apply", None)
+
+def test_the_engine_prints_a_guarded_alternative(temp_database):
+    """A guarded later rule can make the engine print a disjunction of branches."""
+    rows, live_text, plan = _record([PROBE_GUARD_BASE, PROBE_GUARDED])
+    assert "o26[t]:bv[24] = { 7 }" in live_text
+    assert "o26[t]:bv[24] = { 3 }" in live_text
+    assert "||" in live_text
+
+    _commit(temp_database, rows, plan, [1, 1])
+    view = active_rules_view()
+    assert view["running_spec"]["text"] == live_text
+    units = view["running_spec"]["units"]
+    alternative = next(
+        unit for unit in units
+        if "||" in unit["text"] and "o26[t]" in unit["text"]
+    )
+    assert alternative["status"] == "in_force"
+    assert alternative["owner"] is None
+    assert alternative["index"] in view["running_spec"]["unmatched"]
+    assert view["units_complete"] is False

@@ -13,6 +13,10 @@ import hashlib
 import re
 
 _OUTPUT_STREAM = re.compile(r"(?<![A-Za-z0-9_])o(\d+)(?!\d)")
+_PLAIN_ASSIGNMENT = re.compile(
+    r"o\d+\s*\[\s*t\s*\]\s*:\s*bv\s*\[\s*\d+\s*\]\s*=\s*"
+    r"\{\s*[^}]+\s*\}\s*:\s*bv\s*\[\s*\d+\s*\]"
+)
 
 
 def always_body(text: str) -> str:
@@ -33,6 +37,73 @@ def always_body(text: str) -> str:
             if depth == 0:
                 return text[start + 1:index].strip()
     return text[start + 1:].strip()
+
+
+def _strip_period(text: str) -> str:
+    text = (text or "").strip()
+    if text.endswith("."):
+        text = text[:-1].rstrip()
+    return text
+
+
+def pure_always_body(text: str) -> str | None:
+    """The body when ``text`` is exactly one ``always (...)`` wrapper.
+
+    Returns None when the text is an alternative such as
+    ``always (A) || always (B)``; that text is one unit, not a wrapper whose
+    body can be split.
+    """
+    text = _strip_period(text)
+    if not text.lower().startswith("always"):
+        return None
+    start = text.find("(")
+    if start < 0:
+        return None
+    depth = 0
+    for index in range(start, len(text)):
+        char = text[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                if text[index + 1:].strip():
+                    return None
+                return text[start + 1:index].strip()
+    return None
+
+
+def running_parts(text: str) -> list[str]:
+    """Top level units of the text a node runs.
+
+    The engine can print ``always (baseline) && (always (A) || always (B))``.
+    A pure ``always`` part is unwrapped and its top level conjuncts are units;
+    an alternative stays one unit because the engine chooses between branches.
+    """
+    out: list[str] = []
+    for part in split_and(_strip_period(text)):
+        body = pure_always_body(part)
+        if body is not None:
+            out.extend(split_and(body))
+        else:
+            out.append(part)
+    return [part for part in out if part]
+
+
+def assignment_fragments(text: str) -> list[str]:
+    """Normalized plain output assignments in ``text``.
+
+    These are the fragments a guarded rewrite can keep verbatim inside an
+    alternative. Only a plain ``oN = { value }`` is matched; the view does not
+    try to compare expressions.
+    """
+    normalized = normalize_unit(text)
+    out = []
+    for match in _PLAIN_ASSIGNMENT.finditer(normalized):
+        fragment = normalize_unit(match.group(0))
+        if fragment not in out:
+            out.append(fragment)
+    return out
 
 
 def split_and(text: str) -> list[str]:
@@ -63,7 +134,7 @@ def normalize_unit(text: str) -> str:
 
 def unit_key(text: str) -> tuple[str, ...]:
     """The sorted top level conjuncts of a rule text, normalized."""
-    return tuple(sorted(normalize_unit(part) for part in split_and(always_body(text))))
+    return tuple(sorted(normalize_unit(part) for part in running_parts(text)))
 
 
 def unit_sha256(text: str) -> str:
@@ -83,7 +154,7 @@ def units_of_rule(text: str) -> list[dict]:
     reader can keep the author's order while matching on the normalized key.
     """
     out = []
-    for index, part in enumerate(split_and(always_body(text))):
+    for index, part in enumerate(running_parts(text)):
         out.append({
             "unit_index": index,
             "unit_text": part,

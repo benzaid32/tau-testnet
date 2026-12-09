@@ -423,8 +423,64 @@ def test_a_partial_survivor_is_not_given_a_stream_owner():
     ]
     assert all(unit["owner"] is None for unit in units if unit["current"])
     old_rows = [unit for unit in units if not unit["current"]]
-    assert old_rows and old_rows[0]["status"] == "not_in_force"
+    assert old_rows and old_rows[0]["status"] == "partly_replaced"
     assert old_rows[0]["owner"] == "dd" * 48
+    assert old_rows[0]["kept_inside"] == 1
+    assert old_rows[0]["holds"] is False
+
+
+def test_the_engine_alternative_keeps_both_guarded_origins_partly():
+    from tau_rule_units import units_of_rule
+    from tau_rules_view import _units
+
+    old = units_of_rule(
+        "always ( o26[t]:bv[24] = { 7 }:bv[24] )."
+    )[0]
+    guarded = units_of_rule(
+        "always ( ( i12[t]:bv[384] = { #x" + "ab" * 48 + " }:bv[384] ) -> "
+        "( o26[t]:bv[24] = { 3 }:bv[24] ) )."
+    )[0]
+    origins = [
+        {
+            "tx_hash": "ee" * 32,
+            "unit_index": 0,
+            "unit_sha256": old["unit_sha256"],
+            "unit_key": old["unit_key"],
+            "unit_text": old["unit_text"],
+            "sender": "11" * 48,
+            "block_number": 3,
+            "stream_names": old["stream_names"],
+        },
+        {
+            "tx_hash": "ff" * 32,
+            "unit_index": 0,
+            "unit_sha256": guarded["unit_sha256"],
+            "unit_key": guarded["unit_key"],
+            "unit_text": guarded["unit_text"],
+            "sender": "22" * 48,
+            "block_number": 4,
+            "stream_names": guarded["stream_names"],
+        },
+    ]
+    alternative = (
+        "always ( i12[t]:bv[384] != { 123 }:bv[384] && "
+        "o26[t]:bv[24] = { 7 }:bv[24] ) || always ( "
+        "i12[t]:bv[384] != { 123 }:bv[384] || "
+        "o26[t]:bv[24] = { 3 }:bv[24] )"
+    )
+    text = "always ( i0[t]:tau = 0 ) && ( " + alternative + " )"
+    units, unmatched = _units(text, [], origins, 5)
+    current = [unit for unit in units if unit["current"]]
+    assert [unit["text"] for unit in current] == ["i0[t]:tau = 0", "( " + alternative + " )"]
+    assert 1 in unmatched
+    old_row = next(unit for unit in units if unit["owner"] == "11" * 48)
+    new_row = next(unit for unit in units if unit["owner"] == "22" * 48)
+    assert old_row["status"] == "partly_replaced"
+    assert old_row["kept_inside"] == 1
+    assert old_row["holds"] is False
+    assert new_row["status"] == "partly_replaced"
+    assert new_row["kept_inside"] == 1
+    assert new_row["holds"] is False
 
 
 def test_an_already_implied_rule_is_accepted_but_takes_no_revision():
