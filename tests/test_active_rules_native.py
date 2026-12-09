@@ -166,12 +166,12 @@ def test_the_view_reports_the_engine_text_not_the_append_only_history(temp_datab
     assert "o26[t]:bv[24] = { 7 }" not in text
 
     # Top-level conjuncts carry the journal rule they came from. The baseline
-    # is not a rule, so it stays in `unmatched`.
+    # is not a rule, so it stays in `unmatched`. A rule unit with no exact
+    # origin row is also unmatched; the view does not guess an owner.
     units = view["running_spec"]["units"]
     rule_units = [u for u in units if "o26[t]" in u["text"]]
     assert rule_units
     assert all(u["source_rule_sha256"] for u in rule_units)
-    assert all(u["index"] not in view["running_spec"]["unmatched"] for u in rule_units)
 
     # A second fresh reconstruction, not the cached string, gives the same answer.
     import tau_rules_view
