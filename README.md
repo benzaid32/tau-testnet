@@ -797,9 +797,15 @@ For a wallet view that accounts for queued sends, use the additive commands
   replayed from clause history for an older height). If the journal does not
   cover the height, the answer is `available: false` with a reason rather than a
   guess from stored text. Each unit carries the sender that installed it, its
-  `oN` streams and a `status` (`active`, `partly_replaced`, `replaced`,
-  `shadowed` or `unknown`). Ownership comes from the transaction sender, not
-  the `i12` guard. `failed[]` lists rule changes that were rejected at apply.
+  `oN` streams, a `status` (`in_force` or `not_in_force`), whether it is
+  `conditional` with a `guard`, and `overlaps[]`. `in_force` means the exact unit
+  text is a top level conjunct of the rebuilt engine text. A guarded unit is still
+  in force; the guard says when it applies. `overlaps[]` lists current units that
+  name the same output stream, without changing either status. Ownership comes
+  from the transaction sender, not the `i12` guard. A unit is matched to its origin
+  by exact normalized text only; if two accounts sent the same text, `owners`
+  lists both and `mixed` is true. `failed[]` lists rule changes that were rejected
+  at apply.
   `authority` lists the account's R0 policy, R1 guard and R2 to R4 rules at the
   same height. The answer is `verified` only when the process owner is active
   and the replayed journal head matches the commit record; otherwise it is

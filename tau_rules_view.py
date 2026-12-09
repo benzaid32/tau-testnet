@@ -77,23 +77,21 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
     """Top level conjuncts, with the transaction that wrote each one.
 
     Ownership is the sender of the accepted rule transaction. The i12 guard in
-    the text is not a signer, so it is not used. A unit with no origin row says
-    status ``unknown`` and ``owner: null`` instead of guessing from the text.
+    the text is not a signer, so it is not used. A unit is matched to an origin
+    row by its exact normalized text only. If no row matches, the unit is still
+    in force but its owner is null; the view does not guess an owner from the
+    output streams.
 
-    Units that a later rule replaced are still reported: their text is no longer
-    in the running spec, but the origin row says who wrote them and which
-    streams they named. That is what lets the answer show a partial replacement
-    instead of only the survivors.
+    Units whose text is no longer in the engine's rebuilt spec are reported as
+    ``not_in_force``. Their origin row still says who wrote them and when. The
+    engine text, not a stream label, decides the status.
     """
     origins = list(origins or [])
     by_key = {}
-    by_stream = {}
     for origin in origins:
         key = origin.get("unit_key")
         if key:
             by_key.setdefault(key, []).append(origin)
-        for name in (origin.get("stream_names") or []):
-            by_stream.setdefault(name, []).append(origin)
 
     source_by_key = {}
     for entry in entries:
@@ -105,37 +103,19 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
     parts = split_and(always_body(text))
     normalized = [normalize_unit(part) for part in parts]
     streams = [set(stream_names(part)) for part in parts]
-    current_streams = set().union(*streams) if streams else set()
-
-    def _unique_newest(rows):
-        seen = set()
-        unique = []
-        for origin in sorted(
-            rows,
-            key=lambda o: (o.get("block_number") or 0, o.get("tx_hash") or ""),
-            reverse=True,
-        ):
-            ident = (origin.get("tx_hash"), origin.get("unit_index"))
-            if ident in seen:
-                continue
-            seen.add(ident)
-            unique.append(origin)
-        return unique
 
     rows = []
-    matched = set()
+    unmatched = []
     for index, part in enumerate(parts):
+        # Ownership is an exact normalized text match to an origin row. The
+        # output streams are not a fallback: two accounts can send the same
+        # text, and a partial survivor can name a stream no origin row owns.
+        # Guessing by stream would invent an owner the engine never wrote.
         matches = by_key.get(normalized[index], [])
-        if matches:
-            related = matches
-            for origin in matches:
-                matched.add((origin.get("tx_hash"), origin.get("unit_index")))
-        else:
-            related = _unique_newest([
-                origin for name in streams[index] for origin in by_stream.get(name, [])
-            ])
-        owners = sorted({o["sender"] for o in related if o.get("sender")})
-        installed = [o.get("block_number") for o in related
+        if not matches:
+            unmatched.append(index)
+        owners = sorted({o["sender"] for o in matches if o.get("sender")})
+        installed = [o.get("block_number") for o in matches
                      if o.get("block_number") is not None]
         guard = _ACCOUNT_GUARD.search(part)
         rows.append({
@@ -146,39 +126,34 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
                 sha256_text(source_by_key[normalized[index]])
                 if normalized[index] in source_by_key else None
             ),
-            "status": "active" if matches else ("partly_replaced" if related else "unknown"),
+            # The status is the engine's result: this exact unit is one of the
+            # top level conjuncts in the rebuilt text. No stream label changes
+            # it. A guarded unit is still in force; `conditional` and `guard`
+            # say when it applies.
+            "status": "in_force",
             "owners": owners,
             "owner": owners[0] if len(owners) == 1 else None,
             "mixed": len(owners) > 1,
             "streams": sorted(streams[index], key=lambda name: int(name[1:])),
             "guard": guard.group(1).lower() if guard else None,
             "conditional": bool(guard),
-            "replaced_by": sorted({
-                o.get("tx_hash") for o in related
-                if o.get("tx_hash") and o.get("unit_key") != normalized[index]
-            }),
+            "overlaps": [],
             "installed_at": max(installed) if installed else None,
             "current": True,
         })
 
     # A guarded unit can write the same streams as an earlier one. The engine
-    # keeps both, and the answer must say the unit is conditional rather than
-    # calling either one the only writer.
+    # keeps both, so an overlap is reported without changing either status.
+    # The earlier unit is not "shadowed": outside the guard it still applies.
     for row in rows:
-        others = [other for other in rows if other is not row]
-        overlap = [
-            other for other in others
-            if set(other["streams"]) & set(row["streams"])
+        row["overlaps"] = [
+            other["index"] for other in rows
+            if other is not row and set(other["streams"]) & set(row["streams"])
         ]
-        if row["status"] == "active" and overlap:
-            row["status"] = "shadowed"
-        elif row["status"] == "partly_replaced" and row["streams"] and all(
-            any(name in other["streams"] for other in others)
-            for name in row["streams"]
-        ):
-            row["status"] = "replaced"
 
-    # Historical units: origins whose text is no longer a current conjunct.
+    # Historical units: origins whose exact text is not a current conjunct.
+    # Their status is not_in_force because the engine text no longer contains
+    # them. The origin row still names the sender and the install block.
     current_keys = set(normalized)
     seen = set()
     next_index = len(parts)
@@ -192,11 +167,6 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
         if not key or key in current_keys or ident in seen:
             continue
         seen.add(ident)
-        ostreams = set(origin.get("stream_names") or [])
-        if ostreams and ostreams & current_streams:
-            status = "partly_replaced" if not ostreams <= current_streams else "replaced"
-        else:
-            status = "replaced"
         old_text = origin.get("unit_text") or ""
         guard = _ACCOUNT_GUARD.search(old_text)
         rows.append({
@@ -207,21 +177,20 @@ def _units(text: str, entries, origins=None, height=None) -> tuple[list[dict], l
                 sha256_text(source_by_key[normalize_unit(old_text)])
                 if normalize_unit(old_text) in source_by_key else None
             ),
-            "status": status,
+            "status": "not_in_force",
             "owners": [origin["sender"]] if origin.get("sender") else [],
             "owner": origin.get("sender"),
             "mixed": False,
-            "streams": sorted(ostreams, key=lambda name: int(name[1:])),
+            "streams": sorted(set(origin.get("stream_names") or []),
+                              key=lambda name: int(name[1:])),
             "guard": guard.group(1).lower() if guard else None,
             "conditional": bool(guard),
-            "replaced_by": [],
+            "overlaps": [],
             "installed_at": origin.get("block_number"),
             "current": False,
         })
         next_index += 1
 
-    unmatched = [row["index"] for row in rows
-                 if row["current"] and row["status"] == "unknown"]
     return rows, unmatched
 
 
@@ -635,6 +604,8 @@ def active_rules_view(account: str | None = None, height: int | None = None) -> 
                 "limits": {
                     "cache_entries": _SPEC_CACHE_MAX,
                     "origin_rows": "one per unit per accepted rule tx",
+                    "unit_match": "exact normalized text only",
+                    "unit_status": "membership in the engine text",
                 },
                 "account": account.lower() if isinstance(account, str) else None,
             }

@@ -547,16 +547,23 @@ Each unit in `running_spec.units[]` names the sender of the accepted rule
 transaction that installed it (`owner`, `owners`, `mixed`), the `oN` streams it
 names, and a `status`:
 
-- `active`: the unit is in the running spec and no other current unit writes one of its streams.
-- `partly_replaced`: another unit now writes at least one of its streams, but not all.
-- `replaced`: every stream it wrote is now written by another unit, or its text is gone.
-- `shadowed`: another current unit writes the same streams; the answer reports both and does not decide which wins.
-- `unknown`: the journal or the origin table does not cover the unit.
+- `in_force`: the exact normalized unit text is a top level conjunct of the
+  rebuilt engine text. A guarded unit is still `in_force`; `conditional` is true
+  and `guard` names the account. The guard limits when it applies, not whether
+  the engine keeps it.
+- `not_in_force`: the unit text is no longer in the rebuilt engine text. The
+  origin row still names the sender and the install block.
+
+`overlaps[]` lists the other current units that name at least one of the same
+output streams. It is information, not a status: a later guarded unit does not
+remove an earlier unit outside its guard, so both stay `in_force`.
 
 Ownership comes from the transaction sender, not the `i12` guard in the text.
-The origin row is written with the block in `rule_unit_origin_v1`. A unit with
-no origin row has `owner: null` and status `unknown`. `units_complete` is false
-when any current unit has no origin row.
+The origin row is written with the block in `rule_unit_origin_v1`. A unit is
+matched to an origin row by exact normalized text only. If two accounts sent the
+same text, `owners` lists both and `mixed` is true. If no row matches, the unit is
+still `in_force` and `owner` is null; the view does not guess an owner from the
+output streams. `units_complete` is false when any current unit has no origin row.
 
 `failed[]` lists rule changes that were rejected at apply, with the sender, the
 reason and the change kind when known. They never entered the spec.
