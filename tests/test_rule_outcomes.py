@@ -166,7 +166,7 @@ def test_units_are_owned_by_the_transaction_sender_not_the_guard():
     assert unmatched == [0]
     assert units[0]["owner"] is None
     assert units[0]["owners"] == []
-    assert units[0]["status"] == "unknown"
+    assert units[0]["status"] == "in_force"
     assert units[0]["guard"] == account
     assert units[0]["conditional"] is True
 
@@ -206,17 +206,17 @@ def test_units_take_ownership_from_the_origin_row():
     units, unmatched = _units(text, [], [origin], 4)
     assert unmatched == []
     assert units[0]["owner"] == "cd" * 48
-    assert units[0]["status"] == "active"
+    assert units[0]["status"] == "in_force"
     assert units[0]["installed_at"] == 4
 
 
-def test_a_missing_origin_row_says_owner_unknown():
+def test_a_missing_origin_row_says_owner_unknown_not_a_stream_owner():
     from tau_rules_view import _units
 
     text = "always ( o26[t]:bv[24] = { 3 }:bv[24] )."
     units, unmatched = _units(text, [], [], 4)
     assert unmatched == [0]
-    assert units[0]["status"] == "unknown"
+    assert units[0]["status"] == "in_force"
     assert units[0]["owner"] is None
     assert units[0]["owners"] == []
     assert units[0]["mixed"] is False
@@ -268,10 +268,10 @@ def test_a_replaced_unit_is_still_reported():
     ]
     units, unmatched = _units(new, [], origins, 4)
     assert unmatched == []
-    assert units[0]["status"] == "active"
+    assert units[0]["status"] == "in_force"
     assert units[0]["owner"] == "12" * 48
     replaced = [unit for unit in units if not unit["current"]]
-    assert replaced and replaced[0]["status"] == "replaced"
+    assert replaced and replaced[0]["status"] == "not_in_force"
     assert replaced[0]["owner"] == "ef" * 48
 
 
@@ -307,12 +307,124 @@ def test_a_second_sender_partly_replaces_a_unit_and_the_status_says_so():
     ]
     units, unmatched = _units(new, [], origins, 4)
     assert unmatched == []
-    assert units[0]["status"] == "active"
+    assert units[0]["status"] == "in_force"
     assert units[0]["owner"] == "bb" * 48
     partial = [unit for unit in units if not unit["current"]]
-    assert partial and partial[0]["status"] == "partly_replaced"
+    assert partial and partial[0]["status"] == "not_in_force"
     assert partial[0]["owner"] == "aa" * 48
     assert partial[0]["streams"] == ["o26", "o27"]
+
+
+def test_a_guarded_unit_stays_in_force_and_only_overlaps_the_earlier_unit():
+    from tau_rule_units import units_of_rule
+    from tau_rules_view import _units
+
+    account = "ab" * 48
+    plain = "o26[t]:bv[24] = { 7 }:bv[24]"
+    guarded = (
+        "( i12[t]:bv[384] = { #x" + account + " }:bv[384] ) -> "
+        "( o26[t]:bv[24] = { 3 }:bv[24] )"
+    )
+    text = "always ( ( " + plain + " ) && ( " + guarded + " ) )."
+    parts = units_of_rule(text)
+    assert len(parts) == 2
+    origins = [
+        {
+            "tx_hash": "66" * 32,
+            "unit_index": 0,
+            "unit_sha256": parts[0]["unit_sha256"],
+            "unit_key": parts[0]["unit_key"],
+            "unit_text": parts[0]["unit_text"],
+            "sender": "11" * 48,
+            "block_number": 3,
+            "stream_names": parts[0]["stream_names"],
+        },
+        {
+            "tx_hash": "77" * 32,
+            "unit_index": 0,
+            "unit_sha256": parts[1]["unit_sha256"],
+            "unit_key": parts[1]["unit_key"],
+            "unit_text": parts[1]["unit_text"],
+            "sender": "22" * 48,
+            "block_number": 4,
+            "stream_names": parts[1]["stream_names"],
+        },
+    ]
+    units, unmatched = _units(text, [], origins, 4)
+    assert unmatched == []
+    assert [unit["status"] for unit in units] == ["in_force", "in_force"]
+    assert units[0]["conditional"] is False
+    assert units[1]["conditional"] is True
+    assert units[1]["guard"] == account
+    assert units[0]["overlaps"] == [1]
+    assert units[1]["overlaps"] == [0]
+    assert all(unit["status"] != "shadowed" for unit in units)
+
+
+def test_two_accounts_with_the_same_text_both_own_the_unit():
+    from tau_rule_units import units_of_rule
+    from tau_rules_view import _units
+
+    text = "always ( o26[t]:bv[24] = { 3 }:bv[24] )."
+    unit = units_of_rule(text)[0]
+    origins = [
+        {
+            "tx_hash": "88" * 32,
+            "unit_index": 0,
+            "unit_sha256": unit["unit_sha256"],
+            "unit_key": unit["unit_key"],
+            "unit_text": unit["unit_text"],
+            "sender": "aa" * 48,
+            "block_number": 3,
+            "stream_names": unit["stream_names"],
+        },
+        {
+            "tx_hash": "99" * 32,
+            "unit_index": 0,
+            "unit_sha256": unit["unit_sha256"],
+            "unit_key": unit["unit_key"],
+            "unit_text": unit["unit_text"],
+            "sender": "bb" * 48,
+            "block_number": 4,
+            "stream_names": unit["stream_names"],
+        },
+    ]
+    units, unmatched = _units(text, [], origins, 4)
+    assert unmatched == []
+    assert units[0]["status"] == "in_force"
+    assert units[0]["owners"] == ["aa" * 48, "bb" * 48]
+    assert units[0]["owner"] is None
+    assert units[0]["mixed"] is True
+
+
+def test_a_partial_survivor_is_not_given_a_stream_owner():
+    from tau_rule_units import units_of_rule
+    from tau_rules_view import _units
+
+    old = "always ( ( o26[t]:bv[24] = { 7 }:bv[24] && o27[t]:bv[24] = { 9 }:bv[24] ) )."
+    new = "always ( o26[t]:bv[24] = { 3 }:bv[24] && o27[t]:bv[24] = { 9 }:bv[24] )."
+    old_unit = units_of_rule(old)[0]
+    origins = [
+        {
+            "tx_hash": "cc" * 32,
+            "unit_index": 0,
+            "unit_sha256": old_unit["unit_sha256"],
+            "unit_key": old_unit["unit_key"],
+            "unit_text": old_unit["unit_text"],
+            "sender": "dd" * 48,
+            "block_number": 3,
+            "stream_names": old_unit["stream_names"],
+        },
+    ]
+    units, unmatched = _units(new, [], origins, 4)
+    assert unmatched == [0, 1]
+    assert [unit["status"] for unit in units if unit["current"]] == [
+        "in_force", "in_force"
+    ]
+    assert all(unit["owner"] is None for unit in units if unit["current"])
+    old_rows = [unit for unit in units if not unit["current"]]
+    assert old_rows and old_rows[0]["status"] == "not_in_force"
+    assert old_rows[0]["owner"] == "dd" * 48
 
 
 def test_an_already_implied_rule_is_accepted_but_takes_no_revision():

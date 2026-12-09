@@ -384,6 +384,28 @@ def test_engine_apply_then_the_view_reports_the_displaced_rule(temp_database):
         assert answer["running_spec"]["spec_revision"] == 2
         assert answer["height"] == chain.height + 1
 
+        # The status is the engine result: the two current conjuncts are in
+        # force. The old conjunction is not_in_force. The surviving o27 unit
+        # has no exact origin row, so its owner is null and it is unmatched;
+        # the view does not invent an owner from the stream name.
+        from tau_rule_units import normalize_unit
+
+        units = answer["running_spec"]["units"]
+        by_text = {normalize_unit(unit["text"]): unit for unit in units}
+        current_new = by_text[normalize_unit("o26[t]:bv[24] = { 3 }:bv[24]")]
+        current_old_part = by_text[normalize_unit("o27[t]:bv[24] = { 9 }:bv[24]")]
+        assert current_new["status"] == "in_force"
+        assert current_new["owner"] is not None
+        assert current_old_part["status"] == "in_force"
+        assert current_old_part["owner"] is None
+        historical = [unit for unit in units if not unit["current"]]
+        assert historical and historical[0]["status"] == "not_in_force"
+        unmatched_texts = {
+            normalize_unit(units[index]["text"])
+            for index in answer["running_spec"]["unmatched"]
+        }
+        assert normalize_unit("o27[t]:bv[24] = { 9 }:bv[24]") in unmatched_texts
+
         old = active_rules_view(height=chain.height)
         assert "o26[t]:bv[24] = { 7 }" in old["running_spec"]["text"]
         assert old["running_spec"]["spec_revision"] == 1
