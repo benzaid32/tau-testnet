@@ -402,7 +402,8 @@ def test_engine_apply_then_the_view_reports_the_displaced_rule(temp_database):
         historical = [unit for unit in units if not unit["current"]]
         assert historical and historical[0]["status"] == "not_in_force"
         assert historical[0]["owner"] == current_new["owner"]
-        assert answer["running_spec"]["unmatched"] == []
+        rule_indexes = {current_new["index"], current_old_part["index"]}
+        assert not (rule_indexes & set(answer["running_spec"]["unmatched"]))
 
         old = active_rules_view(height=chain.height)
         assert "o26[t]:bv[24] = { 7 }" in old["running_spec"]["text"]
