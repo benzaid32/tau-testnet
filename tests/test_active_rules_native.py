@@ -389,17 +389,24 @@ def test_engine_apply_then_the_view_reports_the_displaced_rule(temp_database):
         # surviving o27 unit matches its exact origin row and keeps the
         # sender as owner. The old o26=7 is not_in_force. No stream fallback
         # is used or needed.
-        from tau_rule_units import normalize_unit
-
         units = answer["running_spec"]["units"]
-        by_text = {normalize_unit(unit["text"]): unit for unit in units}
-        current_new = by_text[normalize_unit("o26[t]:bv[24] = { 3 }:bv[24]")]
-        current_old_part = by_text[normalize_unit("o27[t]:bv[24] = { 9 }:bv[24]")]
+        current = [unit for unit in units if unit["current"]]
+        current_new = next(
+            unit for unit in current
+            if "o26[t]:bv[24] = { 3 }" in unit["text"]
+        )
+        current_old_part = next(
+            unit for unit in current
+            if "o27[t]:bv[24] = { 9 }" in unit["text"]
+        )
         assert current_new["status"] == "in_force"
         assert current_new["owner"] is not None
         assert current_old_part["status"] == "in_force"
         assert current_old_part["owner"] == current_new["owner"]
-        historical = [unit for unit in units if not unit["current"]]
+        historical = [
+            unit for unit in units
+            if not unit["current"] and "o26[t]:bv[24] = { 7 }" in unit["text"]
+        ]
         assert historical and historical[0]["status"] == "not_in_force"
         assert historical[0]["owner"] == current_new["owner"]
         rule_indexes = {current_new["index"], current_old_part["index"]}
