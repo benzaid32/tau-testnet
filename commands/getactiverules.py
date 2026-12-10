@@ -47,11 +47,19 @@ def execute(raw_command: str, container):
         view = active_rules_view(account=account, height=height)
     except RulesViewUnavailable as exc:
         reason = str(exc)
+        if reason.lower().startswith("timeout:"):
+            state = "timeout"
+        elif reason.lower().startswith("busy:"):
+            state = "busy"
+        elif "rebuild" in reason.lower():
+            state = "rebuilding"
+        else:
+            state = "unavailable"
         return api_response.success_response(
             "getactiverules",
             {
                 "available": False,
-                "state": "rebuilding" if "rebuild" in reason.lower() else "unavailable",
+                "state": state,
                 "mismatch": "mismatch" in reason.lower(),
                 "verified": False,
                 "replay_only": False,
