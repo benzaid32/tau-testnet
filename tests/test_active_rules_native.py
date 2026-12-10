@@ -178,6 +178,11 @@ def test_the_view_reports_the_engine_text_not_the_append_only_history(temp_datab
     rule_units = [u for u in units if "o26[t]" in u["text"]]
     assert rule_units
     assert all(u["source_rule_sha256"] for u in rule_units)
+    # This run committed journal rows but no origin table rows. The view must
+    # say owner unknown and list the units, not invent a stream owner.
+    assert all(u["owner"] is None for u in rule_units)
+    assert all(u["index"] in view["running_spec"]["unmatched"]
+               for u in rule_units)
 
     # A second fresh reconstruction, not the cached string, gives the same answer.
     import tau_rules_view
@@ -426,6 +431,231 @@ def test_engine_apply_then_the_view_reports_the_displaced_rule(temp_database):
         sender_policy.set_evaluator("apply", None)
 
 
+def test_engine_apply_keeps_both_guarded_origins_partly(temp_database):
+    """The guarded alternative through apply: both origin rows point into it."""
+    from unittest.mock import patch
+
+    import test_clause_registration as reg
+    from consensus import sender_policy
+    from consensus.engine import ActiveConsensusView, TauConsensusEngine
+
+    import tau_allocator
+    import tau_authority
+    import tau_commit
+    import tau_reconstruction
+    import tau_session
+
+    sk, pk = 8301, pubkey_hex(8301)
+    chain = reg.Chain([(sk, pk)])
+    sender_policy.set_evaluator("apply", reg.verdict_evaluator())
+
+    planned = tau_reconstruction.plan_representation(
+        history_rules=[PROBE_GUARD_BASE, PROBE_GUARDED]
+    )
+    plan = tau_reconstruction.RepresentationPlan(
+        width=planned.width, interned=frozenset(),
+        plain=frozenset(planned.interned | planned.plain),
+    )
+    allocator = tau_allocator.Allocator(
+        tau_allocator.DbMappingSnapshot(), width=plan.width,
+        label="apply-guarded-view",
+    )
+    session = tau_session.WorkerSession.spawn(
+        tau_authority.program_baseline(), allocation=allocator, plan=plan
+    )
+    try:
+        genesis = Block.create(
+            block_number=0, previous_hash="00" * 32, transactions=[],
+            proposer_pubkey=reg.ap.ALICE, timestamp=1234567889,
+        )
+        db.add_block(genesis)
+        previous = genesis.block_hash
+        snapshot = chain.snapshot
+        seen = 0
+        for index, rule in enumerate((PROBE_GUARD_BASE, PROBE_GUARDED)):
+            tx = reg.routed_tx(sk, pk, rule, seq=index)
+            block = Block.create(
+                block_number=chain.height + index,
+                previous_hash=previous,
+                transactions=[tx],
+                proposer_pubkey=reg.ap.ALICE,
+                timestamp=1234567890 + index,
+            )
+            view = ActiveConsensusView(
+                target_height=block.header.block_number,
+                consensus_rules=snapshot.metadata["consensus_rules_state"],
+                active_validators=[bytes.fromhex(reg.ap.ALICE)],
+                mechanism_specific_metadata={
+                    "poa": True, "approval_slots_active": True,
+                },
+            )
+            with patch("tau_manager.communicate_with_tau", return_value="T"), \
+                 patch("tau_manager.communicate_with_tau_multi",
+                       return_value={1: "0", 5: "1", 8: "0", 9: "0"}), \
+                 patch("chain_state.get_application_rules_state", return_value=""), \
+                 patch("chain_state.save_application_rules_state"), \
+                 patch("tau_manager.tau_ready") as ready:
+                ready.is_set.return_value = True
+                result = TauConsensusEngine().apply_block(
+                    view, block, snapshot, session=session
+                )
+            assert not result.invalid_tx_ids, result.outcomes
+            entries = session.journal.entries()
+            delta = entries[seen:]
+            first_seq = seen
+            seen = len(entries)
+            rows = [tau_commit._entry_row(entry) for entry in delta]
+            tx_hash = compute_tx_hash(tx)
+            outcome = result.rule_outcomes[tx_hash]
+            db.commit_prepared_block(
+                execution_id=f"guarded-view-{block.block_hash}",
+                tip=block.block_hash, parent=block.header.previous_hash,
+                journal_entries=rows, expected_journal_seq=first_seq,
+                allocation_delta={},
+                expected_epoch=db.shrink_mapping_epoch(),
+                journal_head=rows[-1]["link"] if rows else None,
+                allocator_digest="0:test", plan_id=plan.plan_id,
+                plan_json=plan.to_json(), block=block,
+                spec_revision=outcome["spec_revision_after"],
+                rule_outcomes=result.rule_outcomes,
+            )
+            db.set_chain_state_value("canonical_head_hash", block.block_hash)
+            db.set_chain_state_value(
+                "canonical_head_number", str(block.header.block_number)
+            )
+            previous = block.block_hash
+            snapshot = result.next_snapshot
+
+        answer = active_rules_view()
+        text = answer["running_spec"]["text"]
+        assert "||" in text
+        alternative = next(
+            unit for unit in answer["running_spec"]["units"]
+            if "||" in unit["text"] and "o26[t]" in unit["text"]
+        )
+        assert alternative["status"] == "in_force"
+        assert alternative["owner"] is None
+        assert alternative["index"] in answer["running_spec"]["unmatched"]
+        origins = [unit for unit in answer["running_spec"]["units"]
+                   if not unit["current"] and unit["owner"] == pk.lower()]
+        assert len(origins) == 2, origins
+        for origin in origins:
+            assert origin["status"] == "partly_replaced"
+            assert origin["kept_inside"] == alternative["index"]
+            assert origin["holds"] is False
+    finally:
+        session.dispose()
+        sender_policy.set_evaluator("apply", None)
+
+
+def test_engine_apply_records_two_senders_of_one_text(temp_database):
+    """The same rule from two accounts: one engine copy, both owners listed."""
+    from unittest.mock import patch
+
+    import test_clause_registration as reg
+    from consensus import sender_policy
+    from consensus.engine import ActiveConsensusView, TauConsensusEngine
+
+    import tau_allocator
+    import tau_authority
+    import tau_commit
+    import tau_reconstruction
+    import tau_session
+
+    sk_a, pk_a = 8310, pubkey_hex(8310)
+    sk_b, pk_b = 8311, pubkey_hex(8311)
+    chain = reg.Chain([(sk_a, pk_a), (sk_b, pk_b)])
+    sender_policy.set_evaluator("apply", reg.verdict_evaluator())
+
+    planned = tau_reconstruction.plan_representation(history_rules=[PROBE_A])
+    plan = tau_reconstruction.RepresentationPlan(
+        width=planned.width, interned=frozenset(),
+        plain=frozenset(planned.interned | planned.plain),
+    )
+    allocator = tau_allocator.Allocator(
+        tau_allocator.DbMappingSnapshot(), width=plan.width,
+        label="apply-same-text-view",
+    )
+    session = tau_session.WorkerSession.spawn(
+        tau_authority.program_baseline(), allocation=allocator, plan=plan
+    )
+    try:
+        genesis = Block.create(
+            block_number=0, previous_hash="00" * 32, transactions=[],
+            proposer_pubkey=reg.ap.ALICE, timestamp=1234567889,
+        )
+        db.add_block(genesis)
+        previous = genesis.block_hash
+        snapshot = chain.snapshot
+        seen = 0
+        for index, (sk, pk) in enumerate(((sk_a, pk_a), (sk_b, pk_b))):
+            tx = reg.routed_tx(sk, pk, PROBE_A, seq=0)
+            block = Block.create(
+                block_number=chain.height + index,
+                previous_hash=previous,
+                transactions=[tx],
+                proposer_pubkey=reg.ap.ALICE,
+                timestamp=1234567890 + index,
+            )
+            view = ActiveConsensusView(
+                target_height=block.header.block_number,
+                consensus_rules=snapshot.metadata["consensus_rules_state"],
+                active_validators=[bytes.fromhex(reg.ap.ALICE)],
+                mechanism_specific_metadata={
+                    "poa": True, "approval_slots_active": True,
+                },
+            )
+            with patch("tau_manager.communicate_with_tau", return_value="T"), \
+                 patch("tau_manager.communicate_with_tau_multi",
+                       return_value={1: "0", 5: "1", 8: "0", 9: "0"}), \
+                 patch("chain_state.get_application_rules_state", return_value=""), \
+                 patch("chain_state.save_application_rules_state"), \
+                 patch("tau_manager.tau_ready") as ready:
+                ready.is_set.return_value = True
+                result = TauConsensusEngine().apply_block(
+                    view, block, snapshot, session=session
+                )
+            assert not result.invalid_tx_ids, result.outcomes
+            entries = session.journal.entries()
+            delta = entries[seen:]
+            first_seq = seen
+            seen = len(entries)
+            rows = [tau_commit._entry_row(entry) for entry in delta]
+            tx_hash = compute_tx_hash(tx)
+            outcome = result.rule_outcomes[tx_hash]
+            db.commit_prepared_block(
+                execution_id=f"same-text-view-{block.block_hash}",
+                tip=block.block_hash, parent=block.header.previous_hash,
+                journal_entries=rows, expected_journal_seq=first_seq,
+                allocation_delta={},
+                expected_epoch=db.shrink_mapping_epoch(),
+                journal_head=rows[-1]["link"] if rows else None,
+                allocator_digest="0:test", plan_id=plan.plan_id,
+                plan_json=plan.to_json(), block=block,
+                spec_revision=outcome["spec_revision_after"],
+                rule_outcomes=result.rule_outcomes,
+            )
+            db.set_chain_state_value("canonical_head_hash", block.block_hash)
+            db.set_chain_state_value(
+                "canonical_head_number", str(block.header.block_number)
+            )
+            previous = block.block_hash
+            snapshot = result.next_snapshot
+
+        answer = active_rules_view()
+        units = [unit for unit in answer["running_spec"]["units"]
+                 if unit["current"] and "o26[t]" in unit["text"]]
+        assert len(units) == 2, units
+        for unit in units:
+            assert unit["status"] == "in_force"
+            assert unit["owners"] == sorted([pk_a.lower(), pk_b.lower()])
+            assert unit["owner"] is None
+            assert unit["mixed"] is True
+    finally:
+        session.dispose()
+        sender_policy.set_evaluator("apply", None)
+
+
 def test_engine_apply_records_the_shared_revision_then_status_serves_it(temp_database):
     """The second check, end to end: apply -> persist -> confirmed status."""
     from unittest.mock import patch
@@ -513,6 +743,37 @@ def test_engine_apply_records_the_shared_revision_then_status_serves_it(temp_dat
     finally:
         session.dispose()
         sender_policy.set_evaluator("apply", None)
+
+BENCH_RULES = [
+    f"always ( o26[t]:bv[24] = {{ {value} }}:bv[24] )."
+    for value in range(1, 17)
+]
+
+
+def test_rebuild_time_by_journal_length(temp_database):
+    """Print measured read costs at 1, 4 and 16 committed revisions.
+
+    This is evidence for the design, not a latency assertion: a loaded CI
+    runner is not a node. The deadline test covers the refusal path.
+    """
+    rows, _live_text, plan = _record(BENCH_RULES)
+    _commit(temp_database, rows, plan, [1] * len(BENCH_RULES))
+
+    import tau_rules_view
+
+    measured = []
+    for height in (1, 4, 16):
+        with tau_rules_view._SPEC_CACHE_LOCK:
+            tau_rules_view._SPEC_CACHE.clear()
+        view = active_rules_view(height=height)
+        measured.append({
+            "height": height,
+            "journal_entries": height,
+            "rebuild_ms": view["running_spec"]["rebuild_ms"],
+        })
+    print("ACTIVE_RULES_BENCH " + json.dumps(measured, sort_keys=True))
+    assert [row["journal_entries"] for row in measured] == [1, 4, 16]
+
 
 def test_the_engine_prints_a_guarded_alternative(temp_database):
     """A guarded later rule can make the engine print a disjunction of branches."""

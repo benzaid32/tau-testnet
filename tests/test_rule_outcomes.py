@@ -397,6 +397,38 @@ def test_two_accounts_with_the_same_text_both_own_the_unit():
     assert units[0]["mixed"] is True
 
 
+def test_a_surviving_top_level_conjunct_keeps_its_origin_owner():
+    """The run's shape: two conjuncts wrote two rows; one survives exactly."""
+    from tau_rule_units import units_of_rule
+    from tau_rules_view import _units
+
+    old = "always ( o26[t]:bv[24] = { 7 }:bv[24] && o27[t]:bv[24] = { 9 }:bv[24] )."
+    new = "always ( o27[t]:bv[24] = { 9 }:bv[24] )."
+    origin_units = units_of_rule(old)
+    assert len(origin_units) == 2
+    origins = [
+        {
+            "tx_hash": "71" * 32,
+            "unit_index": unit["unit_index"],
+            "unit_sha256": unit["unit_sha256"],
+            "unit_key": unit["unit_key"],
+            "unit_text": unit["unit_text"],
+            "sender": "71" * 48,
+            "block_number": 3,
+            "stream_names": unit["stream_names"],
+        }
+        for unit in origin_units
+    ]
+    units, unmatched = _units(new, [], origins, 4)
+    assert unmatched == []
+    survivor = next(unit for unit in units if unit["current"])
+    assert survivor["status"] == "in_force"
+    assert survivor["owner"] == "71" * 48
+    lost = next(unit for unit in units if not unit["current"])
+    assert lost["status"] == "not_in_force"
+    assert lost["owner"] == "71" * 48
+
+
 def test_a_partial_survivor_is_not_given_a_stream_owner():
     from tau_rule_units import units_of_rule
     from tau_rules_view import _units

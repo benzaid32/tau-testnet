@@ -14,9 +14,11 @@ local shrink mappings differ.
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import re
 import threading
+import time
 
 import db
 import tau_allocator
@@ -38,6 +40,13 @@ class RulesViewUnavailable(RuntimeError):
 _SPEC_CACHE: dict = {}
 _SPEC_CACHE_LOCK = threading.Lock()
 _SPEC_CACHE_MAX = 16
+
+#: One rebuild at a time in this process. The RPC server also caps
+#: `getactiverules` at two in flight, but a direct caller or a second process
+#: can still ask; this lock stops two identical expensive rebuilds from running
+#: together. The deadline bounds both the wait and the rebuild.
+_SPEC_REBUILD_LOCK = threading.Lock()
+_SPEC_REBUILD_DEADLINE_SECONDS = 10.0
 
 
 def _cache_get(key):
@@ -298,6 +307,23 @@ def _owner_verification(at_head: bool, journal_head, latest: dict):
     return True, False, None
 
 
+def _one_rebuild(fn):
+    """Run one reconstruction at a time, with a bounded wait for the slot."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not _SPEC_REBUILD_LOCK.acquire(
+                timeout=_SPEC_REBUILD_DEADLINE_SECONDS):
+            raise RulesViewUnavailable(
+                "busy: another active-rules rebuild is still running"
+            )
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _SPEC_REBUILD_LOCK.release()
+    return wrapper
+
+
+@_one_rebuild
 def canonical_spec_at(height: int | None = None) -> dict:
     """Reconstruct the engine's running spec at one canonical height."""
     try:
@@ -357,6 +383,8 @@ def canonical_spec_at(height: int | None = None) -> dict:
     if cached is not None:
         return cached
 
+    started = time.monotonic()
+    deadline = started + _SPEC_REBUILD_DEADLINE_SECONDS
     session = None
     try:
         if entries:
@@ -368,6 +396,7 @@ def canonical_spec_at(height: int | None = None) -> dict:
                 plan=_full_width_plan(entries),
                 snapshot=tau_allocator.DbMappingSnapshot(),
                 verify=True,
+                deadline=deadline,
             )
             text = session.current_spec()
             state = session.state()
@@ -376,6 +405,11 @@ def canonical_spec_at(height: int | None = None) -> dict:
             state = {"spec_revision": 0}
     except RulesViewUnavailable:
         raise
+    except tau_speculation.WorkerTimeout as exc:
+        raise RulesViewUnavailable(
+            f"timeout: the rebuild at #{target} passed its "
+            f"{_SPEC_REBUILD_DEADLINE_SECONDS:.0f}s deadline: {exc}"
+        ) from exc
     except tau_speculation.WorkerLost as exc:
         raise RulesViewUnavailable(
             f"the reconstruction worker was lost at #{target}: {exc}"
@@ -410,6 +444,7 @@ def canonical_spec_at(height: int | None = None) -> dict:
         "verified": verified,
         "replay_only": replay_only,
         "verify_reason": verify_reason,
+        "rebuild_ms": round((time.monotonic() - started) * 1000, 1),
         "units": units,
         "unmatched": unmatched,
     }
@@ -623,6 +658,8 @@ def active_rules_view(account: str | None = None, height: int | None = None) -> 
                 "units_complete": not spec["unmatched"],
                 "limits": {
                     "cache_entries": _SPEC_CACHE_MAX,
+                    "rebuild_slots": 1,
+                    "rebuild_deadline_seconds": _SPEC_REBUILD_DEADLINE_SECONDS,
                     "origin_rows": "one per unit per accepted rule tx",
                     "unit_match": "exact normalized text only",
                     "unit_status": "membership in the engine text",

@@ -559,8 +559,16 @@ names, and a `status`:
 A guarded later rule can make the engine print a disjunction of branches. The
 view reports that disjunction as one current unit. If its exact text does not
 match an origin row, it is in `unmatched[]` and `units_complete` is false; the
-view does not guess a branch owner. The origin rules whose assignments are
-inside it are `partly_replaced`.
+view does not guess a branch owner. The origin rules whose plain output
+assignments are branches of it are `partly_replaced` with `holds: false`.
+
+When an origin rule was written as several top level conjuncts, each conjunct
+has its own origin row. If a later rule leaves one of them in place, that
+survivor is `in_force` and keeps its own sender. A conjunction that the view
+could not split, because it was written as one nested unit, has one row; a
+survivor of that shape is `in_force` with `owner: null`, and the original row
+is `partly_replaced` if one of its assignments is still present. The view does
+not split a stored unit to invent a row.
 
 `overlaps[]` lists the other current units that name at least one of the same
 output streams. It is information, not a status.
@@ -571,6 +579,14 @@ matched to an origin row by exact normalized text only. If two accounts sent the
 same text, `owners` lists both and `mixed` is true. If no row matches, the unit is
 still `in_force` and `owner` is null; the view does not guess an owner from the
 output streams. `units_complete` is false when any current unit has no origin row.
+
+A rebuild runs in one in-process slot. It checks a 10 s monotonic deadline before
+every replayed journal entry and gives each engine request the time left, so one
+slow entry cannot run past the budget. The second reader waits for the slot up to
+that deadline, then gets `available: false`, `state: "busy"`; an overrun gets
+`state: "timeout"`. The RPC layer also treats `getactiverules` as expensive: 2
+burst and 0.5 per second per connection, with 2 in flight globally. The view
+keeps 16 answers. `rebuild_ms` reports the measured cost of an uncached answer.
 
 `failed[]` lists rule changes that were rejected at apply, with the sender, the
 reason and the change kind when known. They never entered the spec.

@@ -807,12 +807,16 @@ For a wallet view that accounts for queued sends, use the additive commands
   later rule can make the engine print a disjunction of branches. The view
   reports that disjunction as one current unit. If its exact text does not match
   an origin row, it is in `unmatched[]` and `units_complete` is false; the view
-  does not guess a branch owner. `overlaps[]` lists current units that name the
-  same output stream, without changing either status. Ownership comes from the
-  transaction sender, not the `i12` guard. A unit is matched to its origin by
-  exact normalized text only; if two accounts sent the same text, `owners` lists
-  both and `mixed` is true. `failed[]` lists rule changes that were rejected at
-  apply.
+  does not guess a branch owner. Both origin rules whose plain output assignment
+  is one branch of that disjunction are `partly_replaced` with `holds: false`.
+  `overlaps[]` lists current units that name the same output stream, without
+  changing either status. Ownership comes from the transaction sender, not the
+  `i12` guard. A unit is matched to its origin by exact normalized text only; if
+  two accounts sent the same text, `owners` lists both and `mixed` is true.
+  `failed[]` lists rule changes that were rejected at apply. `rebuild_ms` is the
+  measured time for an uncached answer. A rebuild has a 10 s deadline and one
+  in-process slot; a second reader waits up to that deadline and then gets
+  `available: false`, `state: "busy"`, while an overrun gets `state: "timeout"`.
   `authority` lists the account's R0 policy, R1 guard and R2 to R4 rules at the
   same height. The answer is `verified` only when the process owner is active
   and the replayed journal head matches the commit record; otherwise it is

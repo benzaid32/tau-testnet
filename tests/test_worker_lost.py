@@ -447,6 +447,21 @@ def test_a_replay_does_not_dispose_the_session_it_was_given():
     assert not given.disposed
 
 
+def test_a_replay_deadline_disposes_the_worker_and_raises_timeout():
+    spawned = []
+
+    def respawn():
+        spawned.append(_Replayed())
+        return spawned[-1]
+
+    with pytest.raises(spec.WorkerTimeout):
+        tau_session.replay_entries(
+            None, [_revision()], respawn=respawn,
+            deadline=time.monotonic() - 1.0,
+        )
+    assert spawned and all(s.disposed for s in spawned)
+
+
 def test_a_successful_replay_keeps_what_it_spawned():
     spawned = []
 

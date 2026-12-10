@@ -281,11 +281,13 @@ class WorkerSession(EvaluatorSession):
 
     @classmethod
     def spawn(cls, baseline_spec, *, cwd=None, env=None, trace=None, normalize=None,
-              allocation=None, plan=None):
+              allocation=None, plan=None, timeout=None):
         """Build a worker at `baseline_spec`, replaying `trace` onto it.
 
         Replay is how a worker reaches a state at all: reconstruction from
         specification text alone was measured to come back with the history gone.
+        `timeout` bounds each request while this worker is started; a read-only
+        reconstruction sets it from its own deadline.
         """
         import os as _os
         import tau_speculation
@@ -293,7 +295,9 @@ class WorkerSession(EvaluatorSession):
         cwd = cwd or _os.getcwd()
         env = dict(env or _os.environ)
         env["PYTHONPATH"] = cwd + _os.pathsep + env.get("PYTHONPATH", "")
-        spec_session = tau_speculation.SpeculationSession(cwd=cwd, env=env)
+        spec_session = tau_speculation.SpeculationSession(
+            cwd=cwd, env=env, timeout=timeout
+        )
         try:
             spec_session.init(baseline_spec)
             session = cls(spec_session, normalize=normalize, allocation=allocation,
@@ -312,7 +316,7 @@ class WorkerSession(EvaluatorSession):
 
     @classmethod
     def reconstruct(cls, baseline_spec, *, journal, plan, snapshot, descriptor=None,
-                    cwd=None, env=None, verify=True):
+                    cwd=None, env=None, verify=True, deadline=None):
         """Rebuild an authoritative evaluator from ONE anchor.
 
         Replay runs against a READ-ONLY view of the committed mapping, so a
@@ -321,20 +325,26 @@ class WorkerSession(EvaluatorSession):
 
         Only SEMANTIC fingerprints are compared: a replay under a different
         representation is expected to produce different runtime payloads and the
-        same meaning.
+        same meaning. ``deadline`` is a monotonic-clock instant. It bounds every
+        request and the whole replay, so a read that cannot finish is refused
+        rather than allowed to hold a worker indefinitely.
         """
         import tau_reconstruction
 
         replay_alloc = tau_reconstruction.ReplayAllocator(snapshot)
 
         def respawn():
+            request_timeout = None
+            if deadline is not None:
+                request_timeout = max(0.1, deadline - time.monotonic())
             return cls.spawn(baseline_spec, cwd=cwd, env=env,
-                             allocation=replay_alloc, plan=plan)
+                             allocation=replay_alloc, plan=plan,
+                             timeout=request_timeout)
 
         session = replay_entries(
             None, journal.entries(), respawn=respawn,
             expected=journal.fingerprints() if verify else None,
-            start_at_last_reset=True,
+            start_at_last_reset=True, deadline=deadline,
         )
         session.descriptor = descriptor
         return session
@@ -569,7 +579,7 @@ class WorkerSession(EvaluatorSession):
 
 
 def replay_entries(session, entries, *, respawn, expected=None,
-                   start_at_last_reset=False):
+                   start_at_last_reset=False, deadline=None):
     """Replay journal entries, returning the session that holds the result.
 
     ONE implementation for every place that rebuilds an evaluator from a
@@ -586,6 +596,11 @@ def replay_entries(session, entries, *, respawn, expected=None,
 
     `expected` is the full list of (seq, semantic fingerprint), aligned with
     `entries`; each replayed entry is checked against it.
+
+    ``deadline`` is a monotonic-clock instant. When it passes, the worker is
+    disposed and ``tau_speculation.WorkerTimeout`` is raised. Each engine
+    request gets the remaining time, so one slow entry cannot overrun the whole
+    budget. With no deadline the behaviour is unchanged.
     """
     spawned = []
 
@@ -596,7 +611,8 @@ def replay_entries(session, entries, *, respawn, expected=None,
 
     try:
         return _replay(session, entries, respawn=_tracked, expected=expected,
-                       start_at_last_reset=start_at_last_reset)
+                       start_at_last_reset=start_at_last_reset,
+                       deadline=deadline)
     except BaseException:
         # Nobody receives these, so nobody else can dispose them. A session the
         # caller passed in stays the caller's.
@@ -608,21 +624,44 @@ def replay_entries(session, entries, *, respawn, expected=None,
         raise
 
 
-def _replay(session, entries, *, respawn, expected, start_at_last_reset):
+def _replay(session, entries, *, respawn, expected, start_at_last_reset,
+            deadline=None):
     began = time.monotonic()
     begin = 0
     if start_at_last_reset:
         last = tau_journal.last_reset_index(entries)
         if last is not None:
             begin = last
+
+    def budget(current):
+        """Arm one request with the remaining budget, or refuse the replay."""
+        if deadline is None:
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            if current is not None:
+                try:
+                    current.dispose()
+                except Exception:
+                    pass
+            import tau_speculation
+            raise tau_speculation.WorkerTimeout(
+                f"replay deadline passed after {time.monotonic() - began:.1f}s"
+            )
+        current.request_budget = remaining
+
     if session is None and (begin >= len(entries) or entries[begin].kind != tau_journal.RESET):
         session = respawn()
+    budget(session)
     for index in range(begin, len(entries)):
         entry = entries[index]
         entry_began = time.monotonic()
+        budget(session)
         if entry.kind == tau_journal.RESET:
             fresh = respawn()
+            budget(fresh)
             for text, persist in entry.units:
+                budget(fresh)
                 fresh.apply_rule(text, record=False, accumulate=persist)
                 receipt = fresh.last_receipt() or {}
                 if not receipt.get("accepted"):
@@ -651,6 +690,7 @@ def _replay(session, entries, *, respawn, expected, start_at_last_reset):
             tau_journal.compare(fingerprint, observed, seq=seq, outcome=outcome)
     if session is None:
         session = respawn()
+        budget(session)
     total = time.monotonic() - began
     if total >= SLOW_REPLAY_SECONDS:
         logger.info("replay: %d entries took %.1fs", len(entries) - begin, total)
