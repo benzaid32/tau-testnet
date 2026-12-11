@@ -582,8 +582,8 @@ output streams. `units_complete` is false when any current unit has no origin ro
 
 A rebuild runs in one in-process slot. It checks a 10 s monotonic deadline before
 every replayed journal entry and gives each engine request the time left, so one
-slow entry cannot run past the budget. The second reader waits for the slot up to
-that deadline, then gets `available: false`, `state: "busy"`; an overrun gets
+slow entry cannot run past the budget. The second reader waits at most 1 s for
+the slot, then gets `available: false`, `state: "busy"`; an overrun gets
 `state: "timeout"`. The RPC layer also treats `getactiverules` as expensive: 2
 burst and 0.5 per second per connection, with 2 in flight globally. The view
 keeps 16 answers. `rebuild_ms` reports the measured cost of an uncached answer.

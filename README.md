@@ -815,7 +815,7 @@ For a wallet view that accounts for queued sends, use the additive commands
   two accounts sent the same text, `owners` lists both and `mixed` is true.
   `failed[]` lists rule changes that were rejected at apply. `rebuild_ms` is the
   measured time for an uncached answer. A rebuild has a 10 s deadline and one
-  in-process slot; a second reader waits up to that deadline and then gets
+  in-process slot; a second reader waits at most 1 s and then gets
   `available: false`, `state: "busy"`, while an overrun gets `state: "timeout"`.
   `authority` lists the account's R0 policy, R1 guard and R2 to R4 rules at the
   same height. The answer is `verified` only when the process owner is active

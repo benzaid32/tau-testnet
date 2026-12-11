@@ -690,7 +690,7 @@ def _replay(session, entries, *, respawn, expected, start_at_last_reset,
             tau_journal.compare(fingerprint, observed, seq=seq, outcome=outcome)
     if session is None:
         session = respawn()
-        budget(session)
+    budget(session)
     total = time.monotonic() - began
     if total >= SLOW_REPLAY_SECONDS:
         logger.info("replay: %d entries took %.1fs", len(entries) - begin, total)
