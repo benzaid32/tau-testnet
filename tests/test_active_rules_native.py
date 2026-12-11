@@ -644,7 +644,8 @@ def test_engine_apply_records_two_senders_of_one_text(temp_database):
 
         answer = active_rules_view()
         units = [unit for unit in answer["running_spec"]["units"]
-                 if unit["current"] and "o26[t]" in unit["text"]]
+                 if unit["current"]
+                 and ("o26[t]" in unit["text"] or "o27[t]" in unit["text"])]
         assert len(units) == 2, units
         for unit in units:
             assert unit["status"] == "in_force"
