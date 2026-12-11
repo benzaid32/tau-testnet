@@ -46,6 +46,7 @@ _SPEC_CACHE_MAX = 16
 #: can still ask; this lock stops two identical expensive rebuilds from running
 #: together. The deadline bounds both the wait and the rebuild.
 _SPEC_REBUILD_LOCK = threading.Lock()
+_SPEC_REBUILD_WAIT_SECONDS = 1.0
 _SPEC_REBUILD_DEADLINE_SECONDS = 10.0
 
 
@@ -312,7 +313,7 @@ def _one_rebuild(fn):
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         if not _SPEC_REBUILD_LOCK.acquire(
-                timeout=_SPEC_REBUILD_DEADLINE_SECONDS):
+                timeout=_SPEC_REBUILD_WAIT_SECONDS):
             raise RulesViewUnavailable(
                 "busy: another active-rules rebuild is still running"
             )
@@ -659,6 +660,7 @@ def active_rules_view(account: str | None = None, height: int | None = None) -> 
                 "limits": {
                     "cache_entries": _SPEC_CACHE_MAX,
                     "rebuild_slots": 1,
+                    "rebuild_wait_seconds": _SPEC_REBUILD_WAIT_SECONDS,
                     "rebuild_deadline_seconds": _SPEC_REBUILD_DEADLINE_SECONDS,
                     "origin_rows": "one per unit per accepted rule tx",
                     "unit_match": "exact normalized text only",
