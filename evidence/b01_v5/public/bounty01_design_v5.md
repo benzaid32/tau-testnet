@@ -80,9 +80,9 @@ The generic signed transactions are:
 - `rule_fund`, signed by the funder. It names account, slot, amount, beneficiary and expected rule version. The funder's current `o5` and ordinary fee apply. The new holding keeps that funder as its payer.
 - `rule_request`, signed by any submitter. It pays one ordinary fee. The reference allowance accepts only its stored party.
 
-There is no `rule_wake` transaction. An update changes later account-slot events but does not initialize that slot again. It inherits the slot's lineage id, registers, ordinary wake, last execution event and height. Thus a new text must migrate the old register layout; it cannot reset a paid month or week by replacing the text. A configuration-only update references an accepted text hash. An update with new text is also an installation: it uses the one-install slot, full checks, meter allowance and install fee. Open holdings keep their old text, parameters, parties, registers, wake and terminal fields. Their execution lineage is independent of the account slot's lineage.
+There is no `rule_wake` transaction. An update changes later account-slot events but does not initialize that slot again. It inherits the slot's lineage id, immutable creation time, registers, ordinary wake, last execution event and height. Thus a new text must migrate the old register layout; it cannot reset a paid month or week by replacing the text. A configuration-only update references an accepted text hash. An update with new text is also an installation: it uses the one-install slot, full checks, meter allowance and install fee. Open holdings keep their old text, parameters, parties, creation time, registers, wake and terminal fields. Their execution lineage is independent of the account slot's lineage.
 
-Removing a slot cancels ordinary wakes only while it is removed. It leaves a small lineage tombstone with the lineage id, registers, last wake, last execution event and height. Reinstalling that account slot inherits those fields and runs no created step. The tombstone does not reference the old text. This prevents remove/reinstall from replaying a rule-local period. Main's `o5` history also remains intact throughout update, removal and reinstall. Removal never cancels a holding's terminal return. A referenced old text stays available until its last holding closes.
+Removing a slot cancels ordinary wakes only while it is removed. It leaves a small lineage tombstone with the lineage id, immutable creation time, registers, last wake, last execution event and height. Reinstalling that account slot inherits those fields and runs no created step. The tombstone does not reference the old text. This prevents remove/reinstall from replaying a rule-local period. Main's `o5` history also remains intact throughout update, removal and reinstall. Removal never cancels a holding's terminal return. A referenced old text stays available until its last holding closes.
 
 Every new signed type includes sender, sequence, expiry, fee limit, all rule fields and the genesis hash as its network id in the canonical signing preimage. Python, web-wallet and Android signing are updated together. A transaction cannot be replayed on another network.
 
@@ -92,12 +92,12 @@ The fixed inputs are:
 
 | Input | Meaning |
 |---|---|
-| `i2` | actual source: gross arrival, current free balance for an account-slot request or wake, or current principal for a holding request or wake |
+| `i2` | actual source, defined for every event below |
 | `i5` | authoritative block timestamp |
-| `i201` | gross arrival amount or requested amount |
-| `i202`, `i203` | request signer and requested recipient |
-| `i204`, `i205`, `i206` | owner, beneficiary and original payer |
-| `i207` | creation time |
+| `i201` | gross arrival, requested amount or new holding principal; otherwise 0 |
+| `i202`, `i203` | request signer and requested recipient; both 0 outside a request |
+| `i204`, `i205`, `i206` | owner, beneficiary and original payer; inapplicable account-slot fields are 0 |
+| `i207` | immutable creation time, defined for every event below |
 | `i210`, `i211`, `i218`..`i221` | six stored parameters |
 | `i214`, `i216` | current registers |
 | `i222`..`i225` | four stored parties |
@@ -105,8 +105,24 @@ The fixed inputs are:
 | `i227`, `i228` | current UTC day and days in this month |
 | `i229`, `i230` | start of this UTC month and start of the next |
 | `i231` | days in the next UTC month |
-| `i232`, `i234` | stored terminal time and terminal return address |
-| `i236` | current stored ordinary wake |
+| `i232`, `i234` | stored terminal time and terminal return address; both 0 on account slots and before a holding's created step |
+| `i236` | current stored ordinary wake; 0 before a created step |
+
+Every event has one canonical input vector. Zero means the all-zero value at that input's fixed width, not an omitted input. The event-specific fields are:
+
+| Event | `i2` | `i201` | `i202`, `i203` | `i204` | `i205` | `i206` | `i207` |
+|---|---|---|---|---|---|---|---|
+| Account arrival | gross arrival | gross arrival | 0, 0 | receiving owner | 0 | original sender | lineage creation time |
+| Account request | current free balance | requested amount | signer, requested recipient | owner | 0 | 0 | lineage creation time |
+| Account automatic | current free balance | 0 | 0, 0 | owner | 0 | 0 | lineage creation time |
+| Account created | 0 | 0 | 0, 0 | owner | 0 | 0 | current block time |
+| Holding request | current principal | requested amount | signer, requested recipient | owner | stored beneficiary | stored original payer | holding creation time |
+| Holding automatic | current principal | 0 | 0, 0 | owner | stored beneficiary | stored original payer | holding creation time |
+| Holding created | new holding principal | new holding principal | 0, 0 | owner | new beneficiary | new original payer | current block time |
+
+The first account installation and every new holding set `creation_time` to the current block timestamp before their created step. Updates, remove/reinstall, snapshots, restart, replay and reorg preserve it. Created steps start with zero registers and wake. Account slots always have zero terminal inputs. Other holding events read the terminal values stored by creation.
+
+A new holding's original payer is the arrival sender, the `rule_fund` signer, the owner for a hold funded from free balance, or the source holding's original payer for a hold funded by another holding. Its beneficiary is the hold leg's beneficiary. These values are stored before the created step and cannot change later.
 
 The host, not the submitter, supplies `i2`. The requested amount `i201` can authorize less than the source but can never increase it. All calendar facts come from the same consensus header timestamp. The node supplies facts. It does not decide rent. Parameter values have optional signed minimum and maximum bounds in the generic slot configuration. Party constraints include public-key validity and an optional distinct-from-owner flag for each party. This lets the royalty configuration reject a rate at or above 10,000 basis points and a self-route at installation without a royalty-specific node branch. The reference route stays below 100 percent.
 
@@ -304,8 +320,8 @@ A block has at most 256 leaves, so its largest leaf payload is 103,936 bytes. A 
 The versioned tables are:
 
 - Text registry: text, query list, screen version, accepted engine pin, meter version, deterministic build work and install-query work vector.
-- Account rule books and lineage tombstones: lineage id, slot version, text hash, parameters, bounds, parties, registers, ordinary wake, last execution event and height. A tombstone omits the live text and configuration references.
-- Holdings: stable id, owner, slot, payer, beneficiary, principal, snapshotted rule configuration, registers, ordinary wake, terminal time and terminal address.
+- Account rule books and lineage tombstones: lineage id, immutable creation time, slot version, text hash, parameters, bounds, parties, registers, ordinary wake, last execution event and height. A tombstone omits the live text and configuration references.
+- Holdings: stable id, owner, slot, payer, beneficiary, immutable creation time, principal, snapshotted rule configuration, registers, ordinary wake, terminal time and terminal address.
 - Scheduler: terminal and ordinary cursors, backoff and failure counts.
 - Derived payment records and payee index, keyed by canonical block.
 
@@ -317,13 +333,15 @@ Only an applied event mutates balances, spent totals, occurrence markers, regist
 
 One block has fixed count ceilings and, after the meter dependency is met, a fixed deterministic payment-work ceiling. Step cost depends on the text, not the number of accounts. Parameters let one text serve many users.
 
-An account has 16 slots and at most 64 open holdings. A closed holding is removed. A lineage tombstone has an 84-byte value and a 49-byte account/slot key, excludes database and Merkle overhead, and replaces the live slot row. There are at most 16 per account. It cannot be pruned while remove/reinstall replay must remain impossible. Terminal and ordinary queue scans use due indexes and persisted cursors; they do not scan every account. Each registry row has deterministic references from account slots and open holdings. When its last reference closes or is removed, that text and query row leaves consensus state in the same block. Its text remains in the canonical install transaction for replay. A local cache may keep it longer. Thus registry growth follows live configurations, not every text ever installed.
+An account has 16 slots and at most 64 open holdings. A closed holding is removed. A lineage tombstone has a fixed 128-byte value, including creation time and zero padding, and a 49-byte account/slot key. It excludes database and Merkle overhead and replaces the live slot row. There are at most 16 per account. It cannot be pruned while remove/reinstall replay must remain impossible. Terminal and ordinary queue scans use due indexes and persisted cursors; they do not scan every account. Each registry row has deterministic references from account slots and open holdings. When its last reference closes or is removed, that text and query row leaves consensus state in the same block. Its text remains in the canonical install transaction for replay. A local cache may keep it longer. Thus registry growth follows live configurations, not every text ever installed.
 
 Canonical record storage grows with the number of movements and automatic attempts. At the 256-leaf and 406-byte ceilings, 86,400 maximally dense blocks, about 30 days at 30 seconds, contain 8,980,070,400 leaf bytes, about 8.36 GiB. That figure excludes database and derived-index overhead; it is a payload bound, not a claim about real traffic. The two 32-byte payment roots in each header add 5,529,600 bytes over the same span. Headers remain the proof anchor. An archive keeps the payloads. A pruned node can drop old derived records and proof indexes and answer `pruned`; it can rebuild a range from canonical blocks. Cache size is locally bounded. Eviction can cost time but cannot change meter accounting or a result.
 
 ## Requirement map
 
 The four payment reference texts and the work-escrow text are direct native evidence. The host model covers accounting and lineage only.
+
+[Public CI run 49904892867](https://github.com/benzaid32/tau-b01-ci/actions/runs/49904892867) is green on mirror commit `cd7ecd0`. It passes the host model and settlement-artifact checks on Ubuntu and Windows. On Linux it repeats the original 53 checks with 0 unexpected, all 12 escrow checks, all 3 uniqueness checks, and 85 fresh stress calls with 0 mismatches. Two stress timeouts are no verdict. The native proof takes 146.289294s there. CI does not rerun the follower probe, the five settlement scenarios or the 100-minute universal royalty query.
 
 A separate current-node probe passed 14 checks with independent processes and databases for split and allowance. It covers canonical block import, worker outputs, restart, full replay and a one-block-longer reorg without proposer commit artifacts. It measures current op-0 evaluation only, not B01 settlement.
 
@@ -367,6 +385,8 @@ The stage PRs include at least these acceptance tests:
 - `test_created_cannot_pay_hold_close_or_refuse`
 - `test_created_failure_rolls_back_parent_and_sibling_legs`
 - `test_event_ids_cover_multi_operation_transactions_and_subevents`
+- `test_canonical_input_vector_for_every_account_and_holding_event`
+- `test_created_holding_source_amount_and_parties_are_canonical`
 - `test_royalty_101_at_20_percent_gives_20_and_81`
 - `test_royalty_product_does_not_wrap`
 - `test_royalty_rejects_self_route_bad_key_and_over_rate`
@@ -436,6 +456,7 @@ The stage PRs include at least these acceptance tests:
 - `test_allowance_update_cannot_reset_same_week_draw`
 - `test_remove_reinstall_keeps_standing_lineage_and_runs_no_created_step`
 - `test_update_lineage_survives_restart_replay_and_reorg`
+- `test_creation_time_survives_update_reinstall_snapshot_restart_and_reorg`
 - `test_open_holding_version_and_account_slot_lineage_are_independent`
 - `test_arrival_account_refuses_park_and_approval`
 - `test_current_policy_once_per_actual_standing_debit`

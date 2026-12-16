@@ -6,6 +6,8 @@ It is not a B01 implementation and not a pull request.
 Base: main `920e551cef6c77c93dd8d82570259a3bf7df28bf`.
 Engine: Tau v0.8.6, tau-lang commit `0cfd91ba`.
 
+Public reproduction: [CI run 49904892867](https://github.com/benzaid32/tau-b01-ci/actions/runs/49904892867) passed all jobs on mirror commit `cd7ecd00c1625f760821ca1d40bf776bfb1c41cc`. Fresh artifacts are attached to that run. The workflow pins the official Tau wheel by SHA-256. It does not rerun the follower, native settlement scenarios or universal royalty query.
+
 ## Evidence levels
 
 - `proof.py`: direct native `realizable` and `valid` checks for the four exact payment texts.

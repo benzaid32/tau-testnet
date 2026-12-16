@@ -21,6 +21,14 @@ def measurement_section():
     workers = load("worker_final.json")
     nodes = {name: load(f"node_{name}_final.json") for name in ("split", "allowance", "rent", "royalty")}
     lines = [
+        "## Public reproduction run",
+        "",
+        "The [public CI run](https://github.com/benzaid32/tau-b01-ci/actions/runs/49904892867) passed all four jobs on mirror commit `cd7ecd00c1625f760821ca1d40bf776bfb1c41cc`. Host-model and settlement-artifact jobs passed on Ubuntu and Windows. The native-proof job passed on Linux with the official Tau 0.8.6 wheel pinned by SHA-256.",
+        "",
+        "Fresh CI results: the original proof has 53 expected results and 0 unexpected in 146.289294s. Escrow has 12 checks and 0 unexpected in 29.861701s. Output uniqueness has 3 checks and 0 unexpected in 1.672488s. The clean stress run has 85 fresh calls: 83 completed with 74 T and 9 expected F, and 2 timeouts have no semantic verdict. There are 0 mismatches.",
+        "",
+        "The run validates the recorded settlement artifacts with 8 tests but does not rerun its five native scenarios. It does not rerun the independent follower probe or the supplemental universal royalty query. Those remain separately recorded local Windows evidence. CI artifacts are attached to the run.",
+        "",
         "## WorkerSession path",
         "",
         "These runs use the real node `WorkerSession`, not direct `tau.valid` calls. The script asserts the expected payment outputs before recording a step. Cold build includes worker spawn and the native build. Warm steps exclude the first step. The four event types are arrival, request, automatic and created. Split alternates its 20/30/50 mode and its 200-hold mode.",
