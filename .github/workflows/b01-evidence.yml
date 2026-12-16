@@ -23,6 +23,10 @@ jobs:
       - name: Run host-model proof
         working-directory: evidence/b01_v5
         run: python host_model_proof.py
+      - name: Check settlement prototype artifacts
+        run: |
+          python -m pip install pytest py-ecc
+          python -m pytest -p no:asyncio evidence/b01_v5/settlement_prototype/test_settlement_prototype.py -q
       - name: Regenerate public evidence
         working-directory: evidence/b01_v5
         run: python make_evidence.py

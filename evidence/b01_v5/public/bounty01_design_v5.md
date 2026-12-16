@@ -323,7 +323,13 @@ Canonical record storage grows with the number of movements and automatic attemp
 
 ## Requirement map
 
-The four payment reference texts and the work-escrow text are direct native evidence. The host model covers accounting and lineage only. Full settlement, follower apply, RPC and scale cases remain implementation gates until their stage PRs run.
+The four payment reference texts and the work-escrow text are direct native evidence. The host model covers accounting and lineage only.
+
+A separate current-node probe passed 14 checks with independent processes and databases for split and allowance. It covers canonical block import, worker outputs, restart, full replay and a one-block-longer reorg without proposer commit artifacts. It measures current op-0 evaluation only, not B01 settlement.
+
+A disclosed-hook settlement prototype also passed five scenarios through real signed transactions, `sendtx`, `createblock`, real worker outputs and real balance overlays. It covers the 20/30/50 split, the 1,000 to 800 plus 200 composition, three allowance draws, separate terminal returns for two payers, and atomic refusal of an invalid arrival and invalid created terminal fields. Split and composition also match independent `process_new_block` followers without commit artifacts.
+
+That prototype uses a static out-of-band rule fixture, in-memory holding metadata and narrow local apply and sweep hooks. It has no production install path, durable payment schema, payment-state root, current `o5` integration, deterministic meter, queue limits or public RPC. It does not test restart, snapshots or forks. Production settlement, durable follower apply, RPC and scale cases remain implementation gates until their stage PRs run.
 
 | Request | Mechanism and evidence |
 |---|---|

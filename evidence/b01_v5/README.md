@@ -12,6 +12,8 @@ Engine: Tau v0.8.6, tau-lang commit `0cfd91ba`.
 - `escrow_proof.py`: 12 direct native checks for the original two-of-three work-escrow text, including alias and duplicate refusal and the exact four-leg payout.
 - `uniqueness_proof.py`: the mandatory install uniqueness construction, a passing split proof and an expected-F ambiguous control.
 - `stress/`: 16 original adversarial texts, 85 fresh-process direct calls, same-process history observations and disclosed Windows worker-spawn failures. Timeouts are no semantic verdict, not F results.
+- `follower/`: 14 current-node op-0 checks with separate processes and databases, canonical block serialization, restart, replay and a one-block-longer reorg. This is not B01 settlement evidence.
+- `settlement_prototype/`: five real-node scenarios through disclosed local hooks, with independent split and composition followers. This is not production integration, durable payment state, metering or full B01.
 - `worker_measure.py`: real node `WorkerSession` measurements and output assertions.
 - `node_measure.py`: real `sendtx` and `createblock` probes through the existing op-0 path. Its local shared-rule overrides and exact-text shape exceptions are disclosed in the public evidence.
 - `scheduler_model.py`, `policy_model.py`, `payment_commitments.py`, `record_encoding.py`: executable host models. These are not Tau evaluation, main's real `o5` engine, B01 settlement, automatic-sweep implementation or a deterministic meter.
@@ -61,6 +63,19 @@ python stress_runner.py --report-only
 The verifier compares all 53 semantic results, every exact formula and every text
 hash with the recorded artifacts. Timings and platform details are expected to
 change. A local wall-clock timeout is not a Tau verdict.
+
+## Check the settlement artifacts
+
+The saved-result checks do not rerun the native probe:
+
+```bash
+python -m pip install pytest py-ecc
+python -m pytest -p no:asyncio evidence/b01_v5/settlement_prototype/test_settlement_prototype.py -q
+```
+
+Expected result: 8 passed. The full native probe and the independent follower
+probe are Windows-recorded real-node runs; their scripts, adaptations, commands,
+raw results and nonclaims are in their own reports.
 
 ## Raw artifacts
 

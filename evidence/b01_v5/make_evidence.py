@@ -224,6 +224,46 @@ def check_section(checks):
             for value, name in values.items():
                 lines += ["", f"{name}:", "", "```tau", value, "```"]
         lines.append("")
+    follower = load("follower/follower_results.json")
+    if follower:
+        assert follower["status"] == "passed" and len(follower["checks"]) == 14 and not follower["errors"]
+        lines += [
+            "## Independent current-node follower",
+            "",
+            f"Fourteen checks passed with 0 errors in {seconds(follower['elapsed_s'])}s on Tau 0.8.6. The base is `2cd0188`, the B02 view branch rebased on main `920e551`; it does not contain B01 settlement.",
+            "",
+        ]
+        for name in follower["checks"]:
+            lines.append(f"- {name}.")
+        lines += [
+            "",
+            "Each block crosses the boundary as canonical JSON. The follower uses a new process and SQLite database, `Block.from_dict` and `process_new_block`. Every observed follower commit-artifact claim returned `artifact_present: false`. Restart and full replay match. The one-block-longer side branch wins and its replayed worker outputs match.",
+            "",
+            "The probe uses a disclosed Windows loopback worker-result transport because main's `pass_fds` transport is unavailable there. Zero-only sequence entries are normalized; nonzero sequences and all compared consensus hashes remain exact. Split uses default 60-second budgets. Allowance uses disclosed 180-second admission, communication and mining budgets after the default install timed out. These are local timeouts, not verdicts.",
+            "",
+            "This proves the tested current op-0 path only. It is not B01 settlement, automatic sweeps or payment-record roots. Both sides run the same repository version. Full logs and serialized-block hashes are in `follower/follower_report.md` and `follower/follower_results.json`.",
+            "",
+        ]
+    settlement = load("settlement_prototype/settlement_results.json")
+    if settlement:
+        assert settlement["status"] == "passed" and len(settlement["scenarios"]) == 5
+        assert all(case["passed"] for case in settlement["scenarios"].values())
+        lines += [
+            "## Disclosed-hook settlement prototype",
+            "",
+            f"Five native scenarios passed in {seconds(settlement['elapsed_s'])}s. The saved-artifact suite also passed 8 tests. This prototype uses real signed transactions, `sendtx`, `createblock`, real WorkerSession outputs and real balance overlays on base `920e551`. Probe SHA-256: `{settlement['script_sha256']}`.",
+            "",
+            "- Split: 100 becomes 20, 30 and 50 with one fee. An independent follower matches state, events and outputs without a proposer commit artifact.",
+            "- Composition: 1,000 becomes 800 free credit and a 200 holding. Three 50 draws leave 50. An empty due block returns 50 without Tau, a signature or a fee. An independent follower matches all five blocks.",
+            "- Two payers: two independent 200 holdings return to their own original payers, not one shared refund account.",
+            "- Invalid arrival self-route: no transaction, balance, holding, sequence use or fee survives.",
+            "- Invalid created terminal fields: the parent arrival and created step roll back together.",
+            "",
+            "This is not production B01 integration. The output bridge and sweep use narrow local hooks. Rules are static out-of-band fixtures. Holding metadata is in memory on lifecycle copies and principal uses synthetic balance accounts. Main's state root does not commit that metadata. Worker preflight order is not final production order. Only one hooked signed transaction is allowed per block.",
+            "",
+            "There is no production install path, durable payment schema or state root, current `o5` integration, deterministic meter, admission preview, queue limit, new RPC type, restart, snapshot or fork test. Split and composition have independent followers; the other three scenarios are proposer-only. The complete hooks and nonclaims are in `settlement_prototype/settlement_report.md`; raw blocks, outputs, balances and events are in `settlement_results.json`.",
+            "",
+        ]
     return lines
 
 

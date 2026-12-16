@@ -1,0 +1,2362 @@
+{
+  "status": "passed",
+  "scope": "Disclosed hook prototype, not production B01 integration, install, meter, RPC, state roots, or full B01.",
+  "repo": "C:\\Users\\pc\\Desktop\\bounty\\tau-b01-v5-evidence",
+  "repo_commit": "920e551cef6c77c93dd8d82570259a3bf7df28bf",
+  "script_sha256": "793692e167b3b971e374ff79b8ea6f1f4295eff0e77e472e2697eed35168ea4b",
+  "proof_py_sha256": "8c40cced2e94bf0eb441476b99df508a3bfc9f1300bf0c444f0c6874ee1f6bde",
+  "scenarios": {
+    "split": {
+      "proposer": {
+        "artifact_claims": [
+          {
+            "execution_id": "f08bbda0b7d22d6a45cce804006e8e4b",
+            "present": true
+          }
+        ],
+        "blocks": [
+          {
+            "block_hash": "1d88b1d4518a6a470dfe091e3b3589d052fce72664191243eb48cf76f2873157",
+            "consensus_proof": "b2c20d68e632acc2496067e85c32fb58472d0431c252f451db9cd64da9ad17c950d28e4a1aae8549ffcf9f23d8e9a3180adc8134ab2d086b0832a12ed1ce6b70ac734aad9f8d52e14114629fff5ec095006e3fed76b196046ac825237b36a56b",
+            "header": {
+              "block_number": 1,
+              "merkle_root": "26711a23ded183051d2a45f3988527a020aac9a57962b9e419c955012910a235",
+              "previous_hash": "bc1b94bd146a71f3ed31a84747c7bac6205b6e12da71e8cc7a42ac579380df4a",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "7e242f8d3b61a41c8d62a07cbcab777923077ccf2f486e528f4d22bf937337f5",
+              "state_locator": "state:7e242f8d3b61a41c8d62a07cbcab777923077ccf2f486e528f4d22bf937337f5",
+              "timestamp": 1794770718
+            },
+            "transactions": [
+              {
+                "expiration_time": 1797452721,
+                "expire_at_height": 5000,
+                "fee_limit": "100000",
+                "operations": {
+                  "1": [
+                    [
+                      "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                      "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "100"
+                    ]
+                  ]
+                },
+                "sender_pubkey": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                "sequence_number": 0,
+                "signature": "9239b3787ea105e271725b889ffd9a4911f778be3d8fad81a984fa2ab0d091af4c357ab0f8afb5079a226a9fe0f1fdc9034db264a19dcc2ac13c9ad523a39ccdf4b8c53ee6de443cd2b96571240b725dca4b6252a9c6b239aad5313d3790b846",
+                "tx_type": "user_tx"
+              }
+            ],
+            "tx_ids": [
+              "26711a23ded183051d2a45f3988527a020aac9a57962b9e419c955012910a235"
+            ]
+          }
+        ],
+        "events": [
+          {
+            "event": "arrival",
+            "holding_id": null,
+            "kind": "worker",
+            "outputs": {
+              "200": "20",
+              "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+              "202": "1",
+              "203": "0",
+              "204": "30",
+              "205": "22201018852942273815011737616667632343994014476395645887672514758969144919277824145157196057636841019831038693307798",
+              "206": "1",
+              "207": "0",
+              "208": "50",
+              "209": "19788319570717339165278823269994831765193386416720986052245787753408873462456694671686544603385530893321530464046293",
+              "210": "1",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "split",
+            "tx_id": "26711a23ded183051d2a45f3988527a020aac9a57962b9e419c955012910a235"
+          }
+        ],
+        "final_snapshot": {
+          "balances": {
+            "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5": 50,
+            "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 10,
+            "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596": 30,
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016": 20,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 99890,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "head_hash": "1d88b1d4518a6a470dfe091e3b3589d052fce72664191243eb48cf76f2873157",
+          "head_number": 1,
+          "holdings": {},
+          "sequences": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "state_hash": "7e242f8d3b61a41c8d62a07cbcab777923077ccf2f486e528f4d22bf937337f5"
+        },
+        "native_binding_version": "0.8.6",
+        "role": "proposer",
+        "scenario": "split",
+        "steps": [
+          {
+            "block_hash": "1d88b1d4518a6a470dfe091e3b3589d052fce72664191243eb48cf76f2873157",
+            "label": "block_1",
+            "snapshot": {
+              "balances": {
+                "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5": 50,
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 10,
+                "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596": 30,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016": 20,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 99890,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "1d88b1d4518a6a470dfe091e3b3589d052fce72664191243eb48cf76f2873157",
+              "head_number": 1,
+              "holdings": {},
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "7e242f8d3b61a41c8d62a07cbcab777923077ccf2f486e528f4d22bf937337f5"
+            }
+          }
+        ],
+        "windows_loopback_worker_transport": true,
+        "worker_build_s": {
+          "allowance": 51.759082099975785,
+          "split": 21.55364759999793
+        }
+      },
+      "passed": true,
+      "follower": {
+        "artifact_claims": [
+          {
+            "execution_id": "f08bbda0b7d22d6a45cce804006e8e4b",
+            "present": false
+          }
+        ],
+        "blocks": [],
+        "events": [
+          {
+            "event": "arrival",
+            "holding_id": null,
+            "kind": "worker",
+            "outputs": {
+              "200": "20",
+              "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+              "202": "1",
+              "203": "0",
+              "204": "30",
+              "205": "22201018852942273815011737616667632343994014476395645887672514758969144919277824145157196057636841019831038693307798",
+              "206": "1",
+              "207": "0",
+              "208": "50",
+              "209": "19788319570717339165278823269994831765193386416720986052245787753408873462456694671686544603385530893321530464046293",
+              "210": "1",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "split",
+            "tx_id": "26711a23ded183051d2a45f3988527a020aac9a57962b9e419c955012910a235"
+          }
+        ],
+        "final_snapshot": {
+          "balances": {
+            "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5": 50,
+            "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 10,
+            "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596": 30,
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016": 20,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 99890,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "head_hash": "1d88b1d4518a6a470dfe091e3b3589d052fce72664191243eb48cf76f2873157",
+          "head_number": 1,
+          "holdings": {},
+          "sequences": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "state_hash": "7e242f8d3b61a41c8d62a07cbcab777923077ccf2f486e528f4d22bf937337f5"
+        },
+        "native_binding_version": "0.8.6",
+        "role": "follower",
+        "scenario": "split",
+        "steps": [
+          {
+            "block_hash": "1d88b1d4518a6a470dfe091e3b3589d052fce72664191243eb48cf76f2873157",
+            "events": [
+              {
+                "event": "arrival",
+                "holding_id": null,
+                "kind": "worker",
+                "outputs": {
+                  "200": "20",
+                  "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+                  "202": "1",
+                  "203": "0",
+                  "204": "30",
+                  "205": "22201018852942273815011737616667632343994014476395645887672514758969144919277824145157196057636841019831038693307798",
+                  "206": "1",
+                  "207": "0",
+                  "208": "50",
+                  "209": "19788319570717339165278823269994831765193386416720986052245787753408873462456694671686544603385530893321530464046293",
+                  "210": "1",
+                  "211": "0",
+                  "212": "0",
+                  "213": "0",
+                  "214": "0",
+                  "215": "0",
+                  "224": "0",
+                  "226": "0",
+                  "228": "0",
+                  "232": "0",
+                  "234": "0",
+                  "236": "0",
+                  "238": "0"
+                },
+                "rule": "split",
+                "tx_id": "26711a23ded183051d2a45f3988527a020aac9a57962b9e419c955012910a235"
+              }
+            ],
+            "snapshot": {
+              "balances": {
+                "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5": 50,
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 10,
+                "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596": 30,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016": 20,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 99890,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "1d88b1d4518a6a470dfe091e3b3589d052fce72664191243eb48cf76f2873157",
+              "head_number": 1,
+              "holdings": {},
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "7e242f8d3b61a41c8d62a07cbcab777923077ccf2f486e528f4d22bf937337f5"
+            }
+          }
+        ],
+        "windows_loopback_worker_transport": true,
+        "worker_build_s": {
+          "allowance": 44.58635260001756,
+          "split": 16.7204325000057
+        }
+      }
+    },
+    "composition": {
+      "proposer": {
+        "artifact_claims": [
+          {
+            "execution_id": "c3977aa004d375f6e5009806503b39be",
+            "present": true
+          },
+          {
+            "execution_id": "84c4ac1d3994ef3e59dcd765f5c0245e",
+            "present": true
+          },
+          {
+            "execution_id": "f6c9506eb4b2a4cc913f1c8bbe6841a5",
+            "present": true
+          },
+          {
+            "execution_id": "38e2853436d33910e328b3810f4c6625",
+            "present": true
+          },
+          {
+            "execution_id": "678b809c2d5a876cb6f25a4eaa15a647",
+            "present": true
+          }
+        ],
+        "blocks": [
+          {
+            "block_hash": "1a36ba6fb1f769764ad799568934d7e053ea9c0d530176213a2b398bc5ece195",
+            "consensus_proof": "a4c301928db129b861c255b47b0e98a7c948c27db2f7666e98a658e656985f2dd5b682a267850204ea52d57319b7397106e7bc7e15d57f4b245659ea718b6734d532be135183fdc75df70949d526c37a193afcc0b4c9e32403e01fa982a99797",
+            "header": {
+              "block_number": 1,
+              "merkle_root": "c3d01892680a603d65da56be0955a6c8c9edb0c05336fceeddcf32fd63381862",
+              "previous_hash": "bc1b94bd146a71f3ed31a84747c7bac6205b6e12da71e8cc7a42ac579380df4a",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "8fb3d5aeebdca5c889f47e31d6c9674fa622ccc9652f4c610a53b5f6a2c22092",
+              "state_locator": "state:8fb3d5aeebdca5c889f47e31d6c9674fa622ccc9652f4c610a53b5f6a2c22092",
+              "timestamp": 1794770855
+            },
+            "transactions": [
+              {
+                "expiration_time": 1797452858,
+                "expire_at_height": 5000,
+                "fee_limit": "100000",
+                "operations": {
+                  "1": [
+                    [
+                      "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                      "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "1000"
+                    ]
+                  ]
+                },
+                "sender_pubkey": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                "sequence_number": 0,
+                "signature": "b9bb8e31a5282411df389f6e00a485a8b67045d6d5c96ecb097f1104f1df88705705d09ec3c058d420e2528e9511d1ea1370f129938ba09a22646cb0a4c975e84f2dec37a60c9b56ce22fb40d72a2722790340d1c7be17218537eb6adf993a22",
+                "tx_type": "user_tx"
+              }
+            ],
+            "tx_ids": [
+              "c3d01892680a603d65da56be0955a6c8c9edb0c05336fceeddcf32fd63381862"
+            ]
+          },
+          {
+            "block_hash": "f5c9d5b03ab2309162b298f601660357cf8aa8cda4ae8713e5b08553a55cad02",
+            "consensus_proof": "97ce83b0bbaa394cddb996bbc909bce272f836fd9c57a38da9fa6286893b17bb48624023f6bcf6a75c37960ecc4786d600b262c6402c31c484b07132e6b4aac15a81713878bf9d47b1475013016a894f8bd0d564c88bdb5159680ab5aa48de8c",
+            "header": {
+              "block_number": 2,
+              "merkle_root": "389266bff96640602354c78d5875b828b4590d0b3aef87dea63c0a6b4217684f",
+              "previous_hash": "1a36ba6fb1f769764ad799568934d7e053ea9c0d530176213a2b398bc5ece195",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "a865eb1a9503c8b5b097402d526ae3d19109f3e29cc66e561658fc43da209879",
+              "state_locator": "state:a865eb1a9503c8b5b097402d526ae3d19109f3e29cc66e561658fc43da209879",
+              "timestamp": 1795375655
+            },
+            "transactions": [
+              {
+                "expiration_time": 1797452861,
+                "expire_at_height": 5000,
+                "fee_limit": "100000",
+                "operations": {
+                  "250": "{ 103071386740070867018359732966650942900888822933992290330565841890960523528855 }:bv[256]",
+                  "251": "50",
+                  "252": "{ #x91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1 }:bv[384]"
+                },
+                "sender_pubkey": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                "sequence_number": 0,
+                "signature": "af60b4bc3e4226f3680aaeb26b8692082d447781db2da458b7ae4b237769f994a75d3e02864594f9808f201c13ac75ae011343bc34c29145d0af94df0f9f95d2dae92d5e18c60ab3e4f79505645cc8a1c8ea795369fe50af8bdc8478f701b211",
+                "tx_type": "user_tx"
+              }
+            ],
+            "tx_ids": [
+              "389266bff96640602354c78d5875b828b4590d0b3aef87dea63c0a6b4217684f"
+            ]
+          },
+          {
+            "block_hash": "69d4e8bd55e620bd08c07968315a26f1d881190bb12450d0f32dbedc2e215bd3",
+            "consensus_proof": "ab1b7248e653e516bb5a5ceb11a737980f09dd5d7011604a711ae73aa523ca2325a4cb73fdfe1ca54cbf0f65f83dfeb714c79609663e91bbd744039c59beee701d4d894bab67bc1afbf3417392fc24f302e0cd3165a9c34f37ef98748ff58ed4",
+            "header": {
+              "block_number": 3,
+              "merkle_root": "72f509004539614026fc4e4e47ff20da5c4da93910b64122132ad062700c6d2e",
+              "previous_hash": "f5c9d5b03ab2309162b298f601660357cf8aa8cda4ae8713e5b08553a55cad02",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "58bd2c7924303979628d195eb825cce1c66fdaf3b40b8050cc76094f066bf53b",
+              "state_locator": "state:58bd2c7924303979628d195eb825cce1c66fdaf3b40b8050cc76094f066bf53b",
+              "timestamp": 1795980455
+            },
+            "transactions": [
+              {
+                "expiration_time": 1797452863,
+                "expire_at_height": 5000,
+                "fee_limit": "100000",
+                "operations": {
+                  "250": "{ 103071386740070867018359732966650942900888822933992290330565841890960523528855 }:bv[256]",
+                  "251": "50",
+                  "252": "{ #x91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1 }:bv[384]"
+                },
+                "sender_pubkey": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                "sequence_number": 1,
+                "signature": "85fa821d878febb5d2ec8ada2fe5b6463639b4c33f685f48dc502738ada50b7f7e2a52e5454926cfa5274460df523f3f058b1371d727015b25244b37c2eb67b6ddce469410d2bb9d9fe1496918c44c1b7aff4434b0750ec108a1809db6038cc4",
+                "tx_type": "user_tx"
+              }
+            ],
+            "tx_ids": [
+              "72f509004539614026fc4e4e47ff20da5c4da93910b64122132ad062700c6d2e"
+            ]
+          },
+          {
+            "block_hash": "ef7f0c6dd06ed4a328ff1cfe6ae0ac03dc2c085afcaf0c1550d4b8a8e1ddb8c3",
+            "consensus_proof": "b506652f4ff4238c6143c7e7d7fd8c0b76b3cb863d23167e8394344d3d19b5af04d5a9b8bc0b3fb98544f8c46575a9d9142f1203b6bab6303e20f0a73ea0ab027d8d1173a81e57ca9fbd0ba8552e48cf35997a5dd58842a4061fa94b0c12895f",
+            "header": {
+              "block_number": 4,
+              "merkle_root": "d27bc81b97836a12b67b5fcbea5b026bbe999c0a6b826bfb62957fc9b5806cea",
+              "previous_hash": "69d4e8bd55e620bd08c07968315a26f1d881190bb12450d0f32dbedc2e215bd3",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "ec5a45b2dc274914d1cb89c649690e8f99a6a4798bd024ee33954c0ea095ac6a",
+              "state_locator": "state:ec5a45b2dc274914d1cb89c649690e8f99a6a4798bd024ee33954c0ea095ac6a",
+              "timestamp": 1796585255
+            },
+            "transactions": [
+              {
+                "expiration_time": 1797452865,
+                "expire_at_height": 5000,
+                "fee_limit": "100000",
+                "operations": {
+                  "250": "{ 103071386740070867018359732966650942900888822933992290330565841890960523528855 }:bv[256]",
+                  "251": "50",
+                  "252": "{ #x91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1 }:bv[384]"
+                },
+                "sender_pubkey": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                "sequence_number": 2,
+                "signature": "83c2df8c2684dedc9f39bb8298bd29e932e29292444ec430e22756bf28d86a28c49d62e306b0f7fbc7569d7df4c97a3a02ff23c78542da5a931046057835a6da7d8aec6205dc2b24cbed638c0f5692ba87be96d91e7bfb3f833d95822de41c95",
+                "tx_type": "user_tx"
+              }
+            ],
+            "tx_ids": [
+              "d27bc81b97836a12b67b5fcbea5b026bbe999c0a6b826bfb62957fc9b5806cea"
+            ]
+          },
+          {
+            "block_hash": "26a8894043b2008354b3851fa0ec8ae6f9d98d60bed62f5f2c6c608b53113810",
+            "consensus_proof": "b1fa5b73cb3524f87584c8c760cfed5e491443555f60b27bf1c19f5c69359216096f98feb2b435ee71faac85f9b5b2340be412f19f4ef169f02331008fe70eb63da30eae5a71c921f7cb2c60a631c5e70ca27be9840e01b174f29992dab8e1a1",
+            "header": {
+              "block_number": 5,
+              "merkle_root": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "previous_hash": "ef7f0c6dd06ed4a328ff1cfe6ae0ac03dc2c085afcaf0c1550d4b8a8e1ddb8c3",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "e53c1b6066e9cc578804a97838c16b3e9cc217ea588de3f42192a08900c1288d",
+              "state_locator": "state:e53c1b6066e9cc578804a97838c16b3e9cc217ea588de3f42192a08900c1288d",
+              "timestamp": 1797362855
+            },
+            "transactions": [],
+            "tx_ids": []
+          }
+        ],
+        "events": [
+          {
+            "event": "arrival",
+            "holding_id": null,
+            "kind": "worker",
+            "outputs": {
+              "200": "200",
+              "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+              "202": "2",
+              "203": "4",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "split",
+            "tx_id": "c3d01892680a603d65da56be0955a6c8c9edb0c05336fceeddcf32fd63381862"
+          },
+          {
+            "event": "created",
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "worker",
+            "outputs": {
+              "200": "0",
+              "201": "0",
+              "202": "0",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "1797362855",
+              "238": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945"
+            },
+            "rule": "allowance",
+            "tx_id": "c3d01892680a603d65da56be0955a6c8c9edb0c05336fceeddcf32fd63381862"
+          },
+          {
+            "event": "request",
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "worker",
+            "outputs": {
+              "200": "50",
+              "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+              "202": "1",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "50",
+              "226": "1",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "allowance",
+            "tx_id": "389266bff96640602354c78d5875b828b4590d0b3aef87dea63c0a6b4217684f"
+          },
+          {
+            "event": "request",
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "worker",
+            "outputs": {
+              "200": "50",
+              "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+              "202": "1",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "50",
+              "226": "2",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "allowance",
+            "tx_id": "72f509004539614026fc4e4e47ff20da5c4da93910b64122132ad062700c6d2e"
+          },
+          {
+            "event": "request",
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "worker",
+            "outputs": {
+              "200": "50",
+              "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+              "202": "1",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "50",
+              "226": "3",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "allowance",
+            "tx_id": "d27bc81b97836a12b67b5fcbea5b026bbe999c0a6b826bfb62957fc9b5806cea"
+          },
+          {
+            "amount": 50,
+            "fee": 0,
+            "height": 5,
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "terminal",
+            "recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+            "terminal_at": 1797362855,
+            "timestamp": 1797362855
+          }
+        ],
+        "final_snapshot": {
+          "balances": {
+            "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 40,
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 970,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "head_hash": "26a8894043b2008354b3851fa0ec8ae6f9d98d60bed62f5f2c6c608b53113810",
+          "head_number": 5,
+          "holdings": {},
+          "sequences": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 3,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "state_hash": "e53c1b6066e9cc578804a97838c16b3e9cc217ea588de3f42192a08900c1288d"
+        },
+        "native_binding_version": "0.8.6",
+        "role": "proposer",
+        "scenario": "composition",
+        "steps": [
+          {
+            "block_hash": "1a36ba6fb1f769764ad799568934d7e053ea9c0d530176213a2b398bc5ece195",
+            "label": "block_1",
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 10,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 800,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": 200,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "1a36ba6fb1f769764ad799568934d7e053ea9c0d530176213a2b398bc5ece195",
+              "head_number": 1,
+              "holdings": {
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 0,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794770855,
+                  "escrow_account": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 200,
+                  "registers": [
+                    0,
+                    0
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797362855,
+                  "terminal_recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "8fb3d5aeebdca5c889f47e31d6c9674fa622ccc9652f4c610a53b5f6a2c22092"
+            }
+          },
+          {
+            "block_hash": "f5c9d5b03ab2309162b298f601660357cf8aa8cda4ae8713e5b08553a55cad02",
+            "label": "block_2",
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 20,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 840,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": 150,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "f5c9d5b03ab2309162b298f601660357cf8aa8cda4ae8713e5b08553a55cad02",
+              "head_number": 2,
+              "holdings": {
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 0,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794770855,
+                  "escrow_account": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 150,
+                  "registers": [
+                    50,
+                    1
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797362855,
+                  "terminal_recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 1,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "a865eb1a9503c8b5b097402d526ae3d19109f3e29cc66e561658fc43da209879"
+            }
+          },
+          {
+            "block_hash": "69d4e8bd55e620bd08c07968315a26f1d881190bb12450d0f32dbedc2e215bd3",
+            "label": "block_3",
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 30,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 880,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": 100,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "69d4e8bd55e620bd08c07968315a26f1d881190bb12450d0f32dbedc2e215bd3",
+              "head_number": 3,
+              "holdings": {
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 0,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794770855,
+                  "escrow_account": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 100,
+                  "registers": [
+                    50,
+                    2
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797362855,
+                  "terminal_recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 2,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "58bd2c7924303979628d195eb825cce1c66fdaf3b40b8050cc76094f066bf53b"
+            }
+          },
+          {
+            "block_hash": "ef7f0c6dd06ed4a328ff1cfe6ae0ac03dc2c085afcaf0c1550d4b8a8e1ddb8c3",
+            "label": "block_4",
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 40,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 920,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": 50,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "ef7f0c6dd06ed4a328ff1cfe6ae0ac03dc2c085afcaf0c1550d4b8a8e1ddb8c3",
+              "head_number": 4,
+              "holdings": {
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 0,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794770855,
+                  "escrow_account": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 50,
+                  "registers": [
+                    50,
+                    3
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797362855,
+                  "terminal_recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 3,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "ec5a45b2dc274914d1cb89c649690e8f99a6a4798bd024ee33954c0ea095ac6a"
+            }
+          },
+          {
+            "block_hash": "26a8894043b2008354b3851fa0ec8ae6f9d98d60bed62f5f2c6c608b53113810",
+            "label": "block_5",
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 40,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 970,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "26a8894043b2008354b3851fa0ec8ae6f9d98d60bed62f5f2c6c608b53113810",
+              "head_number": 5,
+              "holdings": {},
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 3,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "e53c1b6066e9cc578804a97838c16b3e9cc217ea588de3f42192a08900c1288d"
+            }
+          }
+        ],
+        "windows_loopback_worker_transport": true,
+        "worker_build_s": {
+          "allowance": 46.53828249999788,
+          "split": 18.51045709999744
+        }
+      },
+      "passed": true,
+      "follower": {
+        "artifact_claims": [
+          {
+            "execution_id": "c3977aa004d375f6e5009806503b39be",
+            "present": false
+          },
+          {
+            "execution_id": "84c4ac1d3994ef3e59dcd765f5c0245e",
+            "present": false
+          },
+          {
+            "execution_id": "f6c9506eb4b2a4cc913f1c8bbe6841a5",
+            "present": false
+          },
+          {
+            "execution_id": "38e2853436d33910e328b3810f4c6625",
+            "present": false
+          },
+          {
+            "execution_id": "678b809c2d5a876cb6f25a4eaa15a647",
+            "present": false
+          }
+        ],
+        "blocks": [],
+        "events": [
+          {
+            "event": "arrival",
+            "holding_id": null,
+            "kind": "worker",
+            "outputs": {
+              "200": "200",
+              "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+              "202": "2",
+              "203": "4",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "split",
+            "tx_id": "c3d01892680a603d65da56be0955a6c8c9edb0c05336fceeddcf32fd63381862"
+          },
+          {
+            "event": "created",
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "worker",
+            "outputs": {
+              "200": "0",
+              "201": "0",
+              "202": "0",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "1797362855",
+              "238": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945"
+            },
+            "rule": "allowance",
+            "tx_id": "c3d01892680a603d65da56be0955a6c8c9edb0c05336fceeddcf32fd63381862"
+          },
+          {
+            "event": "request",
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "worker",
+            "outputs": {
+              "200": "50",
+              "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+              "202": "1",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "50",
+              "226": "1",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "allowance",
+            "tx_id": "389266bff96640602354c78d5875b828b4590d0b3aef87dea63c0a6b4217684f"
+          },
+          {
+            "event": "request",
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "worker",
+            "outputs": {
+              "200": "50",
+              "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+              "202": "1",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "50",
+              "226": "2",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "allowance",
+            "tx_id": "72f509004539614026fc4e4e47ff20da5c4da93910b64122132ad062700c6d2e"
+          },
+          {
+            "event": "request",
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "worker",
+            "outputs": {
+              "200": "50",
+              "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+              "202": "1",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "50",
+              "226": "3",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "allowance",
+            "tx_id": "d27bc81b97836a12b67b5fcbea5b026bbe999c0a6b826bfb62957fc9b5806cea"
+          },
+          {
+            "amount": 50,
+            "fee": 0,
+            "height": 5,
+            "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+            "kind": "terminal",
+            "recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+            "terminal_at": 1797362855,
+            "timestamp": 1797362855
+          }
+        ],
+        "final_snapshot": {
+          "balances": {
+            "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 40,
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 970,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "head_hash": "26a8894043b2008354b3851fa0ec8ae6f9d98d60bed62f5f2c6c608b53113810",
+          "head_number": 5,
+          "holdings": {},
+          "sequences": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 3,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "state_hash": "e53c1b6066e9cc578804a97838c16b3e9cc217ea588de3f42192a08900c1288d"
+        },
+        "native_binding_version": "0.8.6",
+        "role": "follower",
+        "scenario": "composition",
+        "steps": [
+          {
+            "block_hash": "1a36ba6fb1f769764ad799568934d7e053ea9c0d530176213a2b398bc5ece195",
+            "events": [
+              {
+                "event": "arrival",
+                "holding_id": null,
+                "kind": "worker",
+                "outputs": {
+                  "200": "200",
+                  "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+                  "202": "2",
+                  "203": "4",
+                  "204": "0",
+                  "205": "0",
+                  "206": "0",
+                  "207": "0",
+                  "208": "0",
+                  "209": "0",
+                  "210": "0",
+                  "211": "0",
+                  "212": "0",
+                  "213": "0",
+                  "214": "0",
+                  "215": "0",
+                  "224": "0",
+                  "226": "0",
+                  "228": "0",
+                  "232": "0",
+                  "234": "0",
+                  "236": "0",
+                  "238": "0"
+                },
+                "rule": "split",
+                "tx_id": "c3d01892680a603d65da56be0955a6c8c9edb0c05336fceeddcf32fd63381862"
+              },
+              {
+                "event": "created",
+                "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                "kind": "worker",
+                "outputs": {
+                  "200": "0",
+                  "201": "0",
+                  "202": "0",
+                  "203": "0",
+                  "204": "0",
+                  "205": "0",
+                  "206": "0",
+                  "207": "0",
+                  "208": "0",
+                  "209": "0",
+                  "210": "0",
+                  "211": "0",
+                  "212": "0",
+                  "213": "0",
+                  "214": "0",
+                  "215": "0",
+                  "224": "0",
+                  "226": "0",
+                  "228": "0",
+                  "232": "0",
+                  "234": "0",
+                  "236": "1797362855",
+                  "238": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945"
+                },
+                "rule": "allowance",
+                "tx_id": "c3d01892680a603d65da56be0955a6c8c9edb0c05336fceeddcf32fd63381862"
+              }
+            ],
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 10,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 800,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": 200,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "1a36ba6fb1f769764ad799568934d7e053ea9c0d530176213a2b398bc5ece195",
+              "head_number": 1,
+              "holdings": {
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 0,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794770855,
+                  "escrow_account": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 200,
+                  "registers": [
+                    0,
+                    0
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797362855,
+                  "terminal_recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "8fb3d5aeebdca5c889f47e31d6c9674fa622ccc9652f4c610a53b5f6a2c22092"
+            }
+          },
+          {
+            "block_hash": "f5c9d5b03ab2309162b298f601660357cf8aa8cda4ae8713e5b08553a55cad02",
+            "events": [
+              {
+                "event": "request",
+                "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                "kind": "worker",
+                "outputs": {
+                  "200": "50",
+                  "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+                  "202": "1",
+                  "203": "0",
+                  "204": "0",
+                  "205": "0",
+                  "206": "0",
+                  "207": "0",
+                  "208": "0",
+                  "209": "0",
+                  "210": "0",
+                  "211": "0",
+                  "212": "0",
+                  "213": "0",
+                  "214": "0",
+                  "215": "0",
+                  "224": "50",
+                  "226": "1",
+                  "228": "0",
+                  "232": "0",
+                  "234": "0",
+                  "236": "0",
+                  "238": "0"
+                },
+                "rule": "allowance",
+                "tx_id": "389266bff96640602354c78d5875b828b4590d0b3aef87dea63c0a6b4217684f"
+              }
+            ],
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 20,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 840,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": 150,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "f5c9d5b03ab2309162b298f601660357cf8aa8cda4ae8713e5b08553a55cad02",
+              "head_number": 2,
+              "holdings": {
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 0,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794770855,
+                  "escrow_account": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 150,
+                  "registers": [
+                    50,
+                    1
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797362855,
+                  "terminal_recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 1,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "a865eb1a9503c8b5b097402d526ae3d19109f3e29cc66e561658fc43da209879"
+            }
+          },
+          {
+            "block_hash": "69d4e8bd55e620bd08c07968315a26f1d881190bb12450d0f32dbedc2e215bd3",
+            "events": [
+              {
+                "event": "request",
+                "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                "kind": "worker",
+                "outputs": {
+                  "200": "50",
+                  "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+                  "202": "1",
+                  "203": "0",
+                  "204": "0",
+                  "205": "0",
+                  "206": "0",
+                  "207": "0",
+                  "208": "0",
+                  "209": "0",
+                  "210": "0",
+                  "211": "0",
+                  "212": "0",
+                  "213": "0",
+                  "214": "0",
+                  "215": "0",
+                  "224": "50",
+                  "226": "2",
+                  "228": "0",
+                  "232": "0",
+                  "234": "0",
+                  "236": "0",
+                  "238": "0"
+                },
+                "rule": "allowance",
+                "tx_id": "72f509004539614026fc4e4e47ff20da5c4da93910b64122132ad062700c6d2e"
+              }
+            ],
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 30,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 880,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": 100,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "69d4e8bd55e620bd08c07968315a26f1d881190bb12450d0f32dbedc2e215bd3",
+              "head_number": 3,
+              "holdings": {
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 0,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794770855,
+                  "escrow_account": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 100,
+                  "registers": [
+                    50,
+                    2
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797362855,
+                  "terminal_recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 2,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "58bd2c7924303979628d195eb825cce1c66fdaf3b40b8050cc76094f066bf53b"
+            }
+          },
+          {
+            "block_hash": "ef7f0c6dd06ed4a328ff1cfe6ae0ac03dc2c085afcaf0c1550d4b8a8e1ddb8c3",
+            "events": [
+              {
+                "event": "request",
+                "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                "kind": "worker",
+                "outputs": {
+                  "200": "50",
+                  "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+                  "202": "1",
+                  "203": "0",
+                  "204": "0",
+                  "205": "0",
+                  "206": "0",
+                  "207": "0",
+                  "208": "0",
+                  "209": "0",
+                  "210": "0",
+                  "211": "0",
+                  "212": "0",
+                  "213": "0",
+                  "214": "0",
+                  "215": "0",
+                  "224": "50",
+                  "226": "3",
+                  "228": "0",
+                  "232": "0",
+                  "234": "0",
+                  "236": "0",
+                  "238": "0"
+                },
+                "rule": "allowance",
+                "tx_id": "d27bc81b97836a12b67b5fcbea5b026bbe999c0a6b826bfb62957fc9b5806cea"
+              }
+            ],
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 40,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 920,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": 50,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "ef7f0c6dd06ed4a328ff1cfe6ae0ac03dc2c085afcaf0c1550d4b8a8e1ddb8c3",
+              "head_number": 4,
+              "holdings": {
+                "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 0,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794770855,
+                  "escrow_account": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 50,
+                  "registers": [
+                    50,
+                    3
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797362855,
+                  "terminal_recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 3,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "ec5a45b2dc274914d1cb89c649690e8f99a6a4798bd024ee33954c0ea095ac6a"
+            }
+          },
+          {
+            "block_hash": "26a8894043b2008354b3851fa0ec8ae6f9d98d60bed62f5f2c6c608b53113810",
+            "events": [
+              {
+                "amount": 50,
+                "fee": 0,
+                "height": 5,
+                "holding_id": "e3e056688fc04a58652de495ef1a581086dded19f649a3f49e7bc67a45920a97e9c99dea1a078f7fd50d91511b7af190",
+                "kind": "terminal",
+                "recipient": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                "terminal_at": 1797362855,
+                "timestamp": 1797362855
+              }
+            ],
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 40,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 970,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "26a8894043b2008354b3851fa0ec8ae6f9d98d60bed62f5f2c6c608b53113810",
+              "head_number": 5,
+              "holdings": {},
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 3,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "e53c1b6066e9cc578804a97838c16b3e9cc217ea588de3f42192a08900c1288d"
+            }
+          }
+        ],
+        "windows_loopback_worker_transport": true,
+        "worker_build_s": {
+          "allowance": 50.02155330000096,
+          "split": 19.283186300017405
+        }
+      }
+    },
+    "two_payers": {
+      "proposer": {
+        "artifact_claims": [
+          {
+            "execution_id": "1622cbae89627249dcd9ce36b572440c",
+            "present": true
+          },
+          {
+            "execution_id": "0bef8deb61d3b7c1ba726fe360272143",
+            "present": true
+          },
+          {
+            "execution_id": "d48ad937b1b7f8fb1f6c9c658ad0ba44",
+            "present": true
+          }
+        ],
+        "blocks": [
+          {
+            "block_hash": "4d327be375837e89fabeecb95798c66916433373d837427ce2f9d2b060070b70",
+            "consensus_proof": "9681f032d70f176b2f35a0c8482a02231893d3b7ed8782fa212af55c01012cd8073bb0a53897b6eb938c1c6f376b41150889cda76075a0933e24a7d87ef9ec625593ffe5a8a271c392281bfb96e22c1ee69204f605da60351051277241e0b5b3",
+            "header": {
+              "block_number": 1,
+              "merkle_root": "7cc31256176fb7e96ae189101d9baf693cc703acd60baf9c52cc2741f6a5a5c1",
+              "previous_hash": "bc1b94bd146a71f3ed31a84747c7bac6205b6e12da71e8cc7a42ac579380df4a",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "9a96a58c35b2e7c5e424247d15a44a3c1d3a0793ea7375a47946431b3dab662c",
+              "state_locator": "state:9a96a58c35b2e7c5e424247d15a44a3c1d3a0793ea7375a47946431b3dab662c",
+              "timestamp": 1794771030
+            },
+            "transactions": [
+              {
+                "expiration_time": 1797453035,
+                "expire_at_height": 5000,
+                "fee_limit": "100000",
+                "operations": {
+                  "1": [
+                    [
+                      "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                      "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "1000"
+                    ]
+                  ]
+                },
+                "sender_pubkey": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                "sequence_number": 0,
+                "signature": "90b493512fb1ab8590a6e68b80f917caf26ae5f15c0acf54f2f4b24f580740c1a2bd503275815054fda8a3de9d971ce805824585702e84a951519ae0409c33cf0d1f7d54da7516af5354a8106654794ca3ac240e8963d1000dd4f6125d6ac01d",
+                "tx_type": "user_tx"
+              }
+            ],
+            "tx_ids": [
+              "7cc31256176fb7e96ae189101d9baf693cc703acd60baf9c52cc2741f6a5a5c1"
+            ]
+          },
+          {
+            "block_hash": "4b89f6ec05de39c1829d7a11353ff1abf091529fb86471745c5432f313a7dce2",
+            "consensus_proof": "8d96f0f311b38d646319ad1803fa66509f797e495addaae98f79f4c1b030bb1a26471b33a8e9044b4134963fd199b2940eb876d8d81da8863d15b11e7842fa1ea36a63c08dbfd2c76b6dcb173df18e7e41d13437ee3217b7a7443399dec62890",
+            "header": {
+              "block_number": 2,
+              "merkle_root": "c744c557b5065aa8f1396d095b95a0dac2e183cbc43748faba8074020f416212",
+              "previous_hash": "4d327be375837e89fabeecb95798c66916433373d837427ce2f9d2b060070b70",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "9ac475096fa536677118b7eb32e5af30c5e0f1fd347e5d514d2db1a607ff7058",
+              "state_locator": "state:9ac475096fa536677118b7eb32e5af30c5e0f1fd347e5d514d2db1a607ff7058",
+              "timestamp": 1794771031
+            },
+            "transactions": [
+              {
+                "expiration_time": 1797453040,
+                "expire_at_height": 5000,
+                "fee_limit": "100000",
+                "operations": {
+                  "1": [
+                    [
+                      "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710",
+                      "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "1000"
+                    ]
+                  ]
+                },
+                "sender_pubkey": "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710",
+                "sequence_number": 0,
+                "signature": "8b805664d363a795176f5d6fc95ade5ec475ab920b0658dc620e0ceac8f269ef8c05513ffa1dfefe5baac1210bf2492801931873a9bc36f06015cf8d2a04da122a394377631e12f47cbe3cf5b629ac71c23fbe9dfec8cf4379aeb2cca6d7d0c3",
+                "tx_type": "user_tx"
+              }
+            ],
+            "tx_ids": [
+              "c744c557b5065aa8f1396d095b95a0dac2e183cbc43748faba8074020f416212"
+            ]
+          },
+          {
+            "block_hash": "3af6bf2c8c4f2257b2a5a570c75e0ee538249af7b4df1d270d03c3b1aa367d50",
+            "consensus_proof": "844f70d3c305c8b2a8580d5375ccffb8c97e45c0a20be92f60ba02dda88934935990262c38e86b3fd6672e4470f9ab311639f033d1c846d798c9c597724ae6216043459dc3b0071731744abbcfc882705dc0c8a8bbb5ed722a04e93a1c1c2e47",
+            "header": {
+              "block_number": 3,
+              "merkle_root": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "previous_hash": "4b89f6ec05de39c1829d7a11353ff1abf091529fb86471745c5432f313a7dce2",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "fbe75ff4270c1da7865ea3e17bc7634f3bf91117b67aaba77264ad399966fd99",
+              "state_locator": "state:fbe75ff4270c1da7865ea3e17bc7634f3bf91117b67aaba77264ad399966fd99",
+              "timestamp": 1797363032
+            },
+            "transactions": [],
+            "tx_ids": []
+          }
+        ],
+        "events": [
+          {
+            "event": "arrival",
+            "holding_id": null,
+            "kind": "worker",
+            "outputs": {
+              "200": "200",
+              "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+              "202": "2",
+              "203": "4",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "split",
+            "tx_id": "7cc31256176fb7e96ae189101d9baf693cc703acd60baf9c52cc2741f6a5a5c1"
+          },
+          {
+            "event": "created",
+            "holding_id": "5695c7fda7b47db686a1113c62ca59175f25d978190b93c91a31593291f4d9e6390b26bfcde31dd4f35b7c3e1050a20e",
+            "kind": "worker",
+            "outputs": {
+              "200": "0",
+              "201": "0",
+              "202": "0",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "1797363030",
+              "238": "25390137993254691214870387055389234084006035891090706615364521735389723443887824905707333929965259979193676946634352"
+            },
+            "rule": "allowance",
+            "tx_id": "7cc31256176fb7e96ae189101d9baf693cc703acd60baf9c52cc2741f6a5a5c1"
+          },
+          {
+            "event": "arrival",
+            "holding_id": null,
+            "kind": "worker",
+            "outputs": {
+              "200": "200",
+              "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+              "202": "2",
+              "203": "4",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "split",
+            "tx_id": "c744c557b5065aa8f1396d095b95a0dac2e183cbc43748faba8074020f416212"
+          },
+          {
+            "event": "created",
+            "holding_id": "729f7f294e4b4de8dc14f7672b5f6c1fdb449897401797759f21923d491daac00a127757ed506e9c60e9cd22be037d27",
+            "kind": "worker",
+            "outputs": {
+              "200": "0",
+              "201": "0",
+              "202": "0",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "1797363031",
+              "238": "23491681509564820963342317263067550574400393103709112212173510873859469065901794605264205711598292479659350112798480"
+            },
+            "rule": "allowance",
+            "tx_id": "c744c557b5065aa8f1396d095b95a0dac2e183cbc43748faba8074020f416212"
+          },
+          {
+            "amount": 200,
+            "fee": 0,
+            "height": 3,
+            "holding_id": "5695c7fda7b47db686a1113c62ca59175f25d978190b93c91a31593291f4d9e6390b26bfcde31dd4f35b7c3e1050a20e",
+            "kind": "terminal",
+            "recipient": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+            "terminal_at": 1797363030,
+            "timestamp": 1797363032
+          },
+          {
+            "amount": 200,
+            "fee": 0,
+            "height": 3,
+            "holding_id": "729f7f294e4b4de8dc14f7672b5f6c1fdb449897401797759f21923d491daac00a127757ed506e9c60e9cd22be037d27",
+            "kind": "terminal",
+            "recipient": "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710",
+            "terminal_at": 1797363031,
+            "timestamp": 1797363032
+          }
+        ],
+        "final_snapshot": {
+          "balances": {
+            "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 20,
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 1600,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 99190,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 99190,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "head_hash": "3af6bf2c8c4f2257b2a5a570c75e0ee538249af7b4df1d270d03c3b1aa367d50",
+          "head_number": 3,
+          "holdings": {},
+          "sequences": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 1,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "state_hash": "fbe75ff4270c1da7865ea3e17bc7634f3bf91117b67aaba77264ad399966fd99"
+        },
+        "native_binding_version": "0.8.6",
+        "role": "proposer",
+        "scenario": "two_payers",
+        "steps": [
+          {
+            "block_hash": "4d327be375837e89fabeecb95798c66916433373d837427ce2f9d2b060070b70",
+            "label": "block_1",
+            "snapshot": {
+              "balances": {
+                "5695c7fda7b47db686a1113c62ca59175f25d978190b93c91a31593291f4d9e6390b26bfcde31dd4f35b7c3e1050a20e": 200,
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 10,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 800,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "4d327be375837e89fabeecb95798c66916433373d837427ce2f9d2b060070b70",
+              "head_number": 1,
+              "holdings": {
+                "5695c7fda7b47db686a1113c62ca59175f25d978190b93c91a31593291f4d9e6390b26bfcde31dd4f35b7c3e1050a20e": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 1,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794771030,
+                  "escrow_account": "5695c7fda7b47db686a1113c62ca59175f25d978190b93c91a31593291f4d9e6390b26bfcde31dd4f35b7c3e1050a20e",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 200,
+                  "registers": [
+                    0,
+                    0
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797363030,
+                  "terminal_recipient": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "9a96a58c35b2e7c5e424247d15a44a3c1d3a0793ea7375a47946431b3dab662c"
+            }
+          },
+          {
+            "block_hash": "4b89f6ec05de39c1829d7a11353ff1abf091529fb86471745c5432f313a7dce2",
+            "label": "block_2",
+            "snapshot": {
+              "balances": {
+                "5695c7fda7b47db686a1113c62ca59175f25d978190b93c91a31593291f4d9e6390b26bfcde31dd4f35b7c3e1050a20e": 200,
+                "729f7f294e4b4de8dc14f7672b5f6c1fdb449897401797759f21923d491daac00a127757ed506e9c60e9cd22be037d27": 200,
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 20,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 1600,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 98990,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 98990,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "4b89f6ec05de39c1829d7a11353ff1abf091529fb86471745c5432f313a7dce2",
+              "head_number": 2,
+              "holdings": {
+                "5695c7fda7b47db686a1113c62ca59175f25d978190b93c91a31593291f4d9e6390b26bfcde31dd4f35b7c3e1050a20e": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 1,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794771030,
+                  "escrow_account": "5695c7fda7b47db686a1113c62ca59175f25d978190b93c91a31593291f4d9e6390b26bfcde31dd4f35b7c3e1050a20e",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "principal": 200,
+                  "registers": [
+                    0,
+                    0
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797363030,
+                  "terminal_recipient": "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670",
+                  "wake": 0
+                },
+                "729f7f294e4b4de8dc14f7672b5f6c1fdb449897401797759f21923d491daac00a127757ed506e9c60e9cd22be037d27": {
+                  "beneficiary": "926f4d547484f040a4f8a5ef33abfbd40fd1e67948df417e1ab5f67f3695e7a1680086ebe8320a9802b214d735bca016",
+                  "config": {
+                    "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                    "params": {
+                      "210": 4,
+                      "211": 1,
+                      "218": 50,
+                      "219": 0,
+                      "220": 2592000,
+                      "221": 604800
+                    },
+                    "parties": {
+                      "222": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                      "223": "903e30ab164fd713ca22d35cbf9e80f47bc578a68e8c946b2e88e5a508be4702cbb40f4e707f2f3f49a5b8dd36db7596",
+                      "224": "80913b00daa3be79322c28a21ff83b62f426c7acb34328f54751d57a4957577fe0858032029d1c0beacf0d2c042c8cd5",
+                      "225": "8a67a10db97c5d0cefdd7717db67c174d56fcf43dd5d3ccf2e822f20f363b33d6e989afc244bbcdbd25be7402079428e"
+                    },
+                    "registers": [
+                      0,
+                      0
+                    ],
+                    "rule": "allowance"
+                  },
+                  "created_at": 1794771031,
+                  "escrow_account": "729f7f294e4b4de8dc14f7672b5f6c1fdb449897401797759f21923d491daac00a127757ed506e9c60e9cd22be037d27",
+                  "owner": "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1",
+                  "payer": "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710",
+                  "principal": 200,
+                  "registers": [
+                    0,
+                    0
+                  ],
+                  "slot": 4,
+                  "terminal_at": 1797363031,
+                  "terminal_recipient": "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710",
+                  "wake": 0
+                }
+              },
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 1,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "9ac475096fa536677118b7eb32e5af30c5e0f1fd347e5d514d2db1a607ff7058"
+            }
+          },
+          {
+            "block_hash": "3af6bf2c8c4f2257b2a5a570c75e0ee538249af7b4df1d270d03c3b1aa367d50",
+            "label": "block_3",
+            "snapshot": {
+              "balances": {
+                "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd": 20,
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 1600,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 99190,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 99190,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "3af6bf2c8c4f2257b2a5a570c75e0ee538249af7b4df1d270d03c3b1aa367d50",
+              "head_number": 3,
+              "holdings": {},
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 1,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 1,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "fbe75ff4270c1da7865ea3e17bc7634f3bf91117b67aaba77264ad399966fd99"
+            }
+          }
+        ],
+        "windows_loopback_worker_transport": true,
+        "worker_build_s": {
+          "allowance": 64.59054810000816,
+          "split": 20.0083328000037
+        }
+      },
+      "passed": true
+    },
+    "refusal": {
+      "proposer": {
+        "artifact_claims": [
+          {
+            "execution_id": "3f5ed8f42a1e73d2b0d4e038d4a136fe",
+            "present": true
+          }
+        ],
+        "blocks": [
+          {
+            "block_hash": "1a5c3a43687765128d33c92916c1bff87d0cbe0c1c02f20e4f8f86f68e247e54",
+            "consensus_proof": "b077bde9813ea2d479522fde64a7566704b6ad37a1e300c7e89a18dc67531bb9368637a02f6247f774ff045d1a007154013132d05d79cbe9f942c645e377d98adeace88af0081dfcaaa2d576f7e6c783cf152b87ebb0ea2a1d0ef925f10bc2c5",
+            "header": {
+              "block_number": 1,
+              "merkle_root": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "previous_hash": "bc1b94bd146a71f3ed31a84747c7bac6205b6e12da71e8cc7a42ac579380df4a",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "f983a4fddccfc79a0fd4a03ff646c5b1bf51ee9da4459dc4e4ce5b8fac289a85",
+              "state_locator": "state:f983a4fddccfc79a0fd4a03ff646c5b1bf51ee9da4459dc4e4ce5b8fac289a85",
+              "timestamp": 1794771147
+            },
+            "transactions": [],
+            "tx_ids": []
+          }
+        ],
+        "events": [
+          {
+            "event": "arrival",
+            "holding_id": null,
+            "kind": "worker",
+            "outputs": {
+              "200": "20",
+              "201": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945",
+              "202": "1",
+              "203": "0",
+              "204": "30",
+              "205": "22201018852942273815011737616667632343994014476395645887672514758969144919277824145157196057636841019831038693307798",
+              "206": "1",
+              "207": "0",
+              "208": "50",
+              "209": "19788319570717339165278823269994831765193386416720986052245787753408873462456694671686544603385530893321530464046293",
+              "210": "1",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "split",
+            "tx_id": "dd4819b5be9e245715e0bc0961779b9be93d97febf9897b41251a864dcb9be94"
+          },
+          {
+            "kind": "refusal",
+            "reason": "arrival pay leg returns to receiving account",
+            "tx_id": "dd4819b5be9e245715e0bc0961779b9be93d97febf9897b41251a864dcb9be94"
+          }
+        ],
+        "final_snapshot": {
+          "balances": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 100000,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "head_hash": "1a5c3a43687765128d33c92916c1bff87d0cbe0c1c02f20e4f8f86f68e247e54",
+          "head_number": 1,
+          "holdings": {},
+          "sequences": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 0,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "state_hash": "f983a4fddccfc79a0fd4a03ff646c5b1bf51ee9da4459dc4e4ce5b8fac289a85"
+        },
+        "native_binding_version": "0.8.6",
+        "role": "proposer",
+        "scenario": "refusal",
+        "steps": [
+          {
+            "block_hash": "1a5c3a43687765128d33c92916c1bff87d0cbe0c1c02f20e4f8f86f68e247e54",
+            "label": "block_1",
+            "snapshot": {
+              "balances": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 100000,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "1a5c3a43687765128d33c92916c1bff87d0cbe0c1c02f20e4f8f86f68e247e54",
+              "head_number": 1,
+              "holdings": {},
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 0,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "f983a4fddccfc79a0fd4a03ff646c5b1bf51ee9da4459dc4e4ce5b8fac289a85"
+            }
+          }
+        ],
+        "windows_loopback_worker_transport": true,
+        "worker_build_s": {
+          "allowance": 71.0739062000066,
+          "split": 28.025644200009992
+        }
+      },
+      "passed": true
+    },
+    "created_refusal": {
+      "proposer": {
+        "artifact_claims": [
+          {
+            "execution_id": "ac07eb645be6bd25f4e8ccb2481509b2",
+            "present": true
+          }
+        ],
+        "blocks": [
+          {
+            "block_hash": "334fe5e327de5b4f74531e07c92f597f8acb22203d7d1c19a4425c84871bc7d8",
+            "consensus_proof": "a8c780a64a0723eefda41e63f5b558e48a6dc0bcf455460bd975e1d95bcdcee7fdf79d8554ab44b5107a8cd2eea3ea2108c78d2b7fe23bf86d85fc69f79331155755fbdb0776719ad153c9d2c83e8240575a0b50dfcdfc34634d006c065628f0",
+            "header": {
+              "block_number": 1,
+              "merkle_root": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "previous_hash": "bc1b94bd146a71f3ed31a84747c7bac6205b6e12da71e8cc7a42ac579380df4a",
+              "proposer_pubkey": "8c4015d578f531f265af77db2a8b2ac62327d59b37bd5987089bb098f4743e9e3a07c2a9be33542e217831836113c0fd",
+              "state_hash": "f983a4fddccfc79a0fd4a03ff646c5b1bf51ee9da4459dc4e4ce5b8fac289a85",
+              "state_locator": "state:f983a4fddccfc79a0fd4a03ff646c5b1bf51ee9da4459dc4e4ce5b8fac289a85",
+              "timestamp": 1794771272
+            },
+            "transactions": [],
+            "tx_ids": []
+          }
+        ],
+        "events": [
+          {
+            "event": "arrival",
+            "holding_id": null,
+            "kind": "worker",
+            "outputs": {
+              "200": "200",
+              "201": "22538374457483311737307272487713782478754581415629232251324261597450488187229403953494576838646215946726572864348182",
+              "202": "2",
+              "203": "4",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "0",
+              "238": "0"
+            },
+            "rule": "split",
+            "tx_id": "9f0aa13afc6637cda255e68f77c1c764169d7b496e144bcac4f43bcc7ee3318e"
+          },
+          {
+            "event": "created",
+            "holding_id": "1f97e107cca8a2be2fafce92f7e1a387e9e058b45143bf68501ba3e0ded5f2a9b7ac6b4e8f785b696096bfd2404d8743",
+            "kind": "worker",
+            "outputs": {
+              "200": "0",
+              "201": "0",
+              "202": "0",
+              "203": "0",
+              "204": "0",
+              "205": "0",
+              "206": "0",
+              "207": "0",
+              "208": "0",
+              "209": "0",
+              "210": "0",
+              "211": "0",
+              "212": "0",
+              "213": "0",
+              "214": "0",
+              "215": "0",
+              "224": "0",
+              "226": "0",
+              "228": "0",
+              "232": "0",
+              "234": "0",
+              "236": "1794771271",
+              "238": "22414734547274536504210088980256409246912105112045509409033750735728751334066629902638202706371094288782697457256945"
+            },
+            "rule": "allowance",
+            "tx_id": "9f0aa13afc6637cda255e68f77c1c764169d7b496e144bcac4f43bcc7ee3318e"
+          },
+          {
+            "kind": "refusal",
+            "reason": "created step has invalid terminal fields",
+            "tx_id": "9f0aa13afc6637cda255e68f77c1c764169d7b496e144bcac4f43bcc7ee3318e"
+          }
+        ],
+        "final_snapshot": {
+          "balances": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 100000,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "head_hash": "334fe5e327de5b4f74531e07c92f597f8acb22203d7d1c19a4425c84871bc7d8",
+          "head_number": 1,
+          "holdings": {},
+          "sequences": {
+            "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+            "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+            "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 0,
+            "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+          },
+          "state_hash": "f983a4fddccfc79a0fd4a03ff646c5b1bf51ee9da4459dc4e4ce5b8fac289a85"
+        },
+        "native_binding_version": "0.8.6",
+        "role": "proposer",
+        "scenario": "created_refusal",
+        "steps": [
+          {
+            "block_hash": "334fe5e327de5b4f74531e07c92f597f8acb22203d7d1c19a4425c84871bc7d8",
+            "label": "block_1",
+            "snapshot": {
+              "balances": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 100000,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 100000,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "head_hash": "334fe5e327de5b4f74531e07c92f597f8acb22203d7d1c19a4425c84871bc7d8",
+              "head_number": 1,
+              "holdings": {},
+              "sequences": {
+                "91a1a7f3e26e8be5889a5e795395d02041aefc635bba945e83d2651d941db4651b85df04d89cdc47d48ae3cafdd009f1": 0,
+                "98a0e7a4ea383061bb716ead86764bfdfbcd430183d129dc446ff704e1527a2486dacb94559b5191a8a98dd81f7b0710": 0,
+                "a4f68aca6ee0b9608aaecc0e607ed7325b077f9025ae0d301dbe8c41affaf6d75613c4c959090ffb0ccb28f065027670": 0,
+                "f427fbf4cb8cc5ebcfc50add98ba574b94c03b1e32626e2e50cf60ba5e0a6d0c42d3ed702c2e0eeef7fae29bc4f3d2f9": 0
+              },
+              "state_hash": "f983a4fddccfc79a0fd4a03ff646c5b1bf51ee9da4459dc4e4ce5b8fac289a85"
+            }
+          }
+        ],
+        "windows_loopback_worker_transport": true,
+        "worker_build_s": {
+          "allowance": 78.8459978000028,
+          "split": 32.20294139999896
+        }
+      },
+      "passed": true
+    }
+  },
+  "limitations": [
+    "One signed transaction per block; static out-of-band rule configuration.",
+    "B01 worker preflight runs before main's ordinary signed transaction apply, not in final production order.",
+    "Holding metadata rides on the lifecycle copy and principal uses a synthetic account; no B01 metadata root or durable sidecar schema.",
+    "No admission preview, new signed RPC types, install screen, meter, current-o5 integration, payment records, queue limits, restart persistence, or reorg test.",
+    "The independent follower covers split and composition process_new_block replay, not a fork switch."
+  ],
+  "elapsed_s": 641.8735951999843
+}
