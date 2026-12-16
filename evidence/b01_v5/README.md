@@ -8,7 +8,10 @@ Engine: Tau v0.8.6, tau-lang commit `0cfd91ba`.
 
 ## Evidence levels
 
-- `proof.py`: direct native `realizable` and `valid` checks for the four exact Tau texts.
+- `proof.py`: direct native `realizable` and `valid` checks for the four exact payment texts.
+- `escrow_proof.py`: 12 direct native checks for the original two-of-three work-escrow text, including alias and duplicate refusal and the exact four-leg payout.
+- `uniqueness_proof.py`: the mandatory install uniqueness construction, a passing split proof and an expected-F ambiguous control.
+- `stress/`: 16 original adversarial texts, 85 fresh-process direct calls, same-process history observations and disclosed Windows worker-spawn failures. Timeouts are no semantic verdict, not F results.
 - `worker_measure.py`: real node `WorkerSession` measurements and output assertions.
 - `node_measure.py`: real `sendtx` and `createblock` probes through the existing op-0 path. Its local shared-rule overrides and exact-text shape exceptions are disclosed in the public evidence.
 - `scheduler_model.py`, `policy_model.py`, `payment_commitments.py`, `record_encoding.py`: executable host models. These are not Tau evaluation, main's real `o5` engine, B01 settlement, automatic-sweep implementation or a deterministic meter.
@@ -25,7 +28,7 @@ cd evidence/b01_v5
 python host_model_proof.py
 ```
 
-Expected recorded result: 37 tests, 0 failures, 0 errors and 0 skipped.
+Expected recorded result: 38 tests, 0 failures, 0 errors and 0 skipped, including one deterministic 10,000-case conservation sweep.
 `host_model_results.json` contains the exact source hashes.
 
 ## Reproduce the public evidence files
@@ -47,6 +50,12 @@ Install the official `tau-nanobind` 0.8.6 binding in a virtual environment, then
 cd evidence/b01_v5
 python proof.py --output-prefix ci_proof_
 python verify_reproduction.py --prefix ci_proof_
+python escrow_proof.py
+python uniqueness_proof.py
+cd stress
+python stress_generator.py
+python stress_runner.py --fresh --run-id direct-cold --timeout-seconds 25
+python stress_runner.py --report-only
 ```
 
 The verifier compares all 53 semantic results, every exact formula and every text

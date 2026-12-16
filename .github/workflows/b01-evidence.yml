@@ -52,6 +52,12 @@ jobs:
       - name: Compare exact formulas and semantic results
         working-directory: evidence/b01_v5
         run: python verify_reproduction.py --prefix ci_proof_
+      - name: Run native two-of-three escrow checks
+        working-directory: evidence/b01_v5
+        run: python escrow_proof.py
+      - name: Run native output-uniqueness checks
+        working-directory: evidence/b01_v5
+        run: python uniqueness_proof.py
       - name: Upload fresh native artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -60,3 +66,34 @@ jobs:
             evidence/b01_v5/ci_proof_results.json
             evidence/b01_v5/ci_proof_checks.jsonl
             evidence/b01_v5/ci_proof_evidence.md
+            evidence/b01_v5/escrow_results.json
+            evidence/b01_v5/escrow_text.md
+            evidence/b01_v5/uniqueness_results.json
+
+  native-stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Install official Tau binding
+        run: python -m pip install tau-nanobind==0.8.6
+      - name: Generate the original adversarial corpus
+        working-directory: evidence/b01_v5/stress
+        run: python stress_generator.py
+      - name: Run all fresh-process stress calls
+        working-directory: evidence/b01_v5/stress
+        run: python stress_runner.py --fresh --run-id direct-cold --timeout-seconds 25
+      - name: Validate stress artifacts
+        working-directory: evidence/b01_v5/stress
+        run: python stress_runner.py --report-only
+      - name: Upload fresh stress artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: b01-native-stress
+          path: |
+            evidence/b01_v5/stress/stress_corpus.json
+            evidence/b01_v5/stress/stress_results.jsonl
+            evidence/b01_v5/stress/stress_report.md

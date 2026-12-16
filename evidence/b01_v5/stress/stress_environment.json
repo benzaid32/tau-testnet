@@ -1,0 +1,21 @@
+{
+  "cold_semantics": "fresh Python/native process, not a reboot and not a guarantee about OS filesystem caches",
+  "cpu_count": 8,
+  "direct_api": "tau.realizable(formula), tau.valid(formula); result.value True/False/None",
+  "machine": "AMD64",
+  "node_repo_for_worker": "C:\\Users\\pc\\Desktop\\bounty\\tau-testnet-b02",
+  "node_repo_head": "2cd0188867f111bae7fe68c30756175ab3bef316",
+  "observed_utc": "2026-12-16T19:16:32.861852+00:00",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+  "python": "3.14.2 (tags/v3.14.2:df79316, Dec  5 2025, 17:18:21) [MSC v.1944 64 bit (AMD64)]",
+  "python_executable": "C:\\Users\\pc\\Desktop\\bounty\\b01_v5\\.venv\\Scripts\\python.exe",
+  "tau_distribution": "0.8.6",
+  "tau_module": "C:\\Users\\pc\\Desktop\\bounty\\b01_v5\\.venv\\Lib\\site-packages\\tau\\__init__.py",
+  "timeout_semantics": "parent wall-clock censorship; local timeout/no semantic verdict; never an engine F verdict",
+  "tref_api": "tau.tref_count() live interned tree node count; tau.get_tref_budget() observed only",
+  "worker_checkout_heads": {
+    "C:\\Users\\pc\\Desktop\\bounty\\tau-testnet": "9388c0865b9d7a04092f0dbc6c7402bbbb3ecba0",
+    "C:\\Users\\pc\\Desktop\\bounty\\tau-testnet-b02": "2cd0188867f111bae7fe68c30756175ab3bef316"
+  }
+}

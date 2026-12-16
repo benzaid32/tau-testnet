@@ -6,6 +6,7 @@ This is host-model evidence only.  It does not claim a node header implementatio
 import copy
 import hashlib
 import json
+import random
 import unittest
 
 from policy_model import PolicyBook, Rule
@@ -255,6 +256,29 @@ class CommitmentTests(unittest.TestCase):
         header, proofs = block_commitment(10, root, root, block_records(10, state.book.records))
         self.assertEqual(proofs, {})
         self.assertEqual(header["payment_record_ids"], [])
+
+    def test_10000_deterministic_split_cases_conserve_value(self):
+        rng = random.Random(0)
+        for index in range(10_000):
+            gross = rng.randint(1, 16_777_215)
+            bps = rng.randint(0, 9_999)
+            fee = rng.randint(0, 25)
+            share = gross * bps // 10_000
+            residual = gross - share
+            book = Book()
+            book.credit("sender", gross + fee)
+            legs = []
+            if share:
+                legs.append(("artist", share))
+            if residual:
+                legs.append(("shop", residual))
+            book.transfer("sender", legs, fee, "miner", f"property-{index}")
+            record = block_records(1, book.records)[0]
+            changes = record["changes"]
+            self.assertEqual(share + residual, gross)
+            self.assertEqual(sum(v["available"] + v["held"] for v in changes.values()), 0)
+            self.assertEqual(book.balances["sender"], 0)
+            self.assertEqual(book.balances["miner"], fee)
 
     def test_header_binds_previous_and_new_state(self):
         book = Book()

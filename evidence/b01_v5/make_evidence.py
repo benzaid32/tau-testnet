@@ -5,8 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "public"
-OUT.mkdir(exist_ok=True)
+OUT = ROOT.parent
 
 
 def load(name, default=None):
@@ -25,6 +24,8 @@ def measurement_section():
         "## WorkerSession path",
         "",
         "These runs use the real node `WorkerSession`, not direct `tau.valid` calls. The script asserts the expected payment outputs before recording a step. Cold build includes worker spawn and the native build. Warm steps exclude the first step. The four event types are arrival, request, automatic and created. Split alternates its 20/30/50 mode and its 200-hold mode.",
+        "",
+        "Scripts and raw artifacts are public on the [B01 v5 evidence branch](https://github.com/benzaid32/tau-testnet/tree/bounty-01-v5-evidence/evidence/b01_v5). This is not a code PR.",
         "",
     ]
     if workers:
@@ -85,13 +86,15 @@ def measurement_section():
     ]
     host = load("host_model_results.json")
     if host:
-        assert host["failures"] == 0 and host["errors"] == 0 and host["tests_run"] == 37
+        assert host["failures"] == 0 and host["errors"] == 0 and host["tests_run"] == 38
         lines += [
             f"`host_model_proof.py` runs {host['tests_run']} tests: 0 failures, 0 errors and 0 skipped. It covers atomic pay and hold legs, fees outside spend caps, cap and cooldown exactly-once accounting, update and remove/reinstall lineage, created-lineage rollback, actual-delta records, state roots and payee Merkle proofs.",
             "",
             "The lineage cases cover a paid month followed by new-text update and remove/reinstall, preservation of standing registers and wake, no second created initialization, and rollback to the exact parent root. The record cases cover a draw to someone other than the holding owner, unique record ids, value conservation and tampered payee proofs.",
             "",
             "The fixed-width encoding tests construct a dense 256-leaf block. They assert 406 bytes per leaf, 103,936 payload bytes, eight 32-byte siblings per full-block proof, duplicate-key refusal and tamper detection. This is an encoding model, not a measured node database.",
+            "",
+            "One deterministic property test covers 10,000 gross, basis-point and fee combinations. Every split conserves value and every canonical actual-delta record sums to zero. This is Python host arithmetic, not a replacement for the native Tau royalty checks.",
             "",
             "The files are `scheduler_model.py`, `policy_model.py`, `payment_commitments.py`, `record_encoding.py` and `host_model_proof.py`. Their SHA-256 values are:",
             "",
@@ -101,6 +104,88 @@ def measurement_section():
         lines.append("")
     else:
         lines += ["- Not run.", ""]
+    rounding = load("rounding_results.json")
+    if rounding:
+        assert rounding["checks"] == 4 and rounding["unexpected_count"] == 0
+        lines += [
+            "## Supplemental native royalty rounding",
+            "",
+            f"These four new direct Tau 0.8.6 checks ran on {rounding['platform']} with tau-nanobind {rounding['tau_nanobind']}. They are separate from the original 53-check Linux package. They do not change its texts, script hash or timings. Total new engine time: {seconds(rounding['total_seconds'])}s.",
+            "",
+        ]
+        for row in rounding["results"]:
+            lines.append(
+                f"- {row['name']}. Expected {row['expected']}, got {row['actual']}. {seconds(row['seconds'])}s."
+            )
+        lines += [
+            "",
+            "The universal check proves the quotient lower and upper bounds, not only `share <= gross`. The exact maximum case is gross 16,777,215 at 9,999 basis points: share 16,775,537 and remainder 1,678. The one-unit case has no leg. The off-by-one control is expected F.",
+            "",
+            f"`rounding_proof.py` SHA-256: `{rounding['proof_sha256']}`. Exact formulas and reports are in `rounding_results.json`. This remains direct native evidence, not host settlement or meter evidence.",
+            "",
+        ]
+    escrow = load("escrow_results.json")
+    if escrow:
+        assert escrow["checks"] == 12 and escrow["unexpected_count"] == 0
+        lines += [
+            "## Native two-of-three work escrow",
+            "",
+            f"This is an original fifth Tau text for #63. It ran on {escrow['platform']} with tau-nanobind {escrow['tau_nanobind']}. The exact text is {escrow['text_length']} characters with SHA-256 `{escrow['text_sha256']}`. {escrow['checks']} direct native checks took {seconds(escrow['total_seconds'])}s together.",
+            "",
+            "Parties 0, 1 and 2 are reviewers. Party 3 is the worker. The first distinct reviewer records one bit. The second distinct reviewer closes the holding with four legs: worker pay, defect pay, warranty hold and remainder to the owner. The paid marker and holding close stop another settlement. A duplicate reviewer, wrong signer or short balance cannot pay.",
+            "",
+        ]
+        for row in escrow["results"]:
+            lines.append(
+                f"- {row['name']}. Expected {row['expected']}, got {row['actual']}. {seconds(row['seconds'])}s."
+            )
+        lines += [
+            "",
+            f"`escrow_proof.py` SHA-256: `{escrow['proof_sha256']}`. The exact text is in `escrow_text.md`; formulas and reports are in `escrow_results.json`. This is direct native rule evidence. It is not a claim that escrow host settlement is already integrated.",
+            "",
+        ]
+    uniqueness = load("uniqueness_results.json")
+    if uniqueness:
+        assert uniqueness["checks"] == 3 and uniqueness["unexpected_count"] == 0
+        lines += [
+            "## Native output-uniqueness construction",
+            "",
+            "The installer duplicates the rule with fresh proof-only output names and the same inputs, then requires all 23 output pairs to be equal. This is a mandatory install query in the design, not an assumption from `realizable` or from writing every output.",
+            "",
+        ]
+        for row in uniqueness["results"]:
+            lines.append(
+                f"- {row['name']}. Expected {row['expected']}, got {row['actual']}. {seconds(row['seconds'])}s."
+            )
+        lines += [
+            "",
+            f"Total: {seconds(uniqueness['total_seconds'])}s on Tau 0.8.6. `uniqueness_proof.py` SHA-256: `{uniqueness['proof_sha256']}`. The exact split text passes. The realizable ambiguous control fails uniqueness as expected. Formulas and reports are in `uniqueness_results.json`. This proves the construction and one reference text; every other installation still needs its own query.",
+            "",
+        ]
+    stress_path = ROOT / "stress" / "stress_results.jsonl"
+    if stress_path.exists():
+        stress_rows = [json.loads(line) for line in stress_path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+        direct = [row for row in stress_rows if row["run_id"] == "direct-cold"]
+        completed = [row for row in direct if row["status"] == "completed"]
+        timeouts = [row for row in direct if row["timeout"]]
+        assert len(direct) == 85 and len(completed) == 75 and len(timeouts) == 10
+        assert all(row["result"] == row["expected"] for row in completed)
+        assert all(row["no_semantic_verdict"] and row["result"] is None for row in timeouts)
+        slowest = max(completed, key=lambda row: row["native_elapsed_seconds"])
+        history = [row for row in stress_rows if row["run_id"] == "same-process-history"]
+        assert len(history) == 6
+        lines += [
+            "## Original adversarial Tau corpus",
+            "",
+            "The corpus has 16 original texts and 69 validity queries. It covers arithmetic-heavy expressions, DNF guards, deep nesting, four-leg fan-out, a 12-query case and reference-text mutations. No competitor text was copied.",
+            "",
+            f"Of 85 fresh-process calls, 75 completed: 66 T and 9 expected-F controls, with 0 mismatches. Ten crossed the 25-second local censor and have no semantic verdict. The slowest completed call was `{slowest['case_id']}` / `{slowest['operation']}` at {seconds(slowest['native_elapsed_seconds'])}s. Direct isolated-operation wall time summed to 618.731s.",
+            "",
+            "Six exact operations also ran three times in one process. Their results stayed unchanged while timings varied. These are cache-history observations only; the binding internals were not audited and no cache cause is claimed. `tref_count()` is recorded as an observation, not as a work meter.",
+            "",
+            "Six WorkerSession spawn attempts failed before evaluation on main's existing Windows `pass_fds` assertion. This corpus therefore adds no worker cold/warm timing. It does not prove bounded seconds, a deterministic meter or cross-platform equivalence. The full per-call table, exact commands, formulas, hashes and timeout labels are in `stress/stress_report.md` and `stress/stress_results.jsonl`.",
+            "",
+        ]
     return lines
 
 
@@ -175,6 +260,10 @@ def main():
         "The worker and real node-path measurements are in evidence B.\n\n"
     )
     assembled = header + prefix + "\n".join(totals) + "\n\n" + "\n".join(native) + "\n\n" + suffix
+    escrow = load("escrow_results.json")
+    if escrow and escrow["checks"] == 12 and escrow["unexpected_count"] == 0:
+        escrow_text = (ROOT / "escrow_text.md").read_text(encoding="utf-8-sig")
+        assembled += "\n\n" + escrow_text
     (OUT / "bounty01_evidence_v5_texts.md").write_text(assembled, encoding="utf-8")
     measurement = "\n".join(measurement_section())
     exact = "\n".join(check_section(checks))
