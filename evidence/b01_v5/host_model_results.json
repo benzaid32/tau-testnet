@@ -1,0 +1,32 @@
+{
+  "created_at": "2026-12-16T18:52:06.981710+00:00",
+  "python": "3.14.2",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "tests_run": 37,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "scope": [
+    "atomic pay and hold legs",
+    "cap and cooldown exactly-once host accounting",
+    "fees outside spend caps",
+    "update and remove/reinstall lineage preservation",
+    "holding and created-lineage rollback",
+    "canonical actual-delta payment records",
+    "payment state roots and payee Merkle proofs",
+    "fixed-width record encoding and dense-block proof bounds"
+  ],
+  "not_evidence_of": [
+    "Tau evaluation",
+    "main's real o5 policy engine",
+    "B01 node integration or automatic sweep implementation",
+    "a deterministic tau-lang meter"
+  ],
+  "sha256": {
+    "scheduler_model.py": "77e4abb103019e22cf2913e0144ad7d664b133a1fa39657eb94e69f6ad0fbe61",
+    "policy_model.py": "981edc2a4c92e725a166fb6f06551cfec04b17e2b754cca4c816624659f47da4",
+    "payment_commitments.py": "b89c95b4cc045584851d4bf6334a9232f1a5c23fc907920e65c1af1864144fac",
+    "record_encoding.py": "aaab2b61076e0e292b97947ef24354d2a534cb07873396792443536297bdb4b5",
+    "host_model_proof.py": "1d8087cdb3c155fe9d6de9aa5e4cccc1422045283c8c740503d8c06efdd38929"
+  }
+}

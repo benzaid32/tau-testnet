@@ -1,0 +1,555 @@
+﻿{
+  "all_expected": true,
+  "check_count": 53,
+  "checks": [
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "realizable",
+      "name": "split realizable",
+      "seconds": 0.877385,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "split mode 0 exact 20/30/50 legs in one evaluation",
+      "seconds": 0.206782,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "split total equals source",
+      "seconds": 0.185583,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "split duplicate recipients still conserve 100",
+      "seconds": 0.19037,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "split mode 1 exact kind2 allowance holding leg",
+      "seconds": 0.194008,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "split mode 1 total 200 <= 1000 and net 800",
+      "seconds": 0.194693,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "split other amounts events and modes have no legs",
+      "seconds": 0.327673,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "split canonical legs",
+      "seconds": 0.429605,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "split terminal outputs always zero",
+      "seconds": 0.302802,
+      "text": "split"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "split false total control",
+      "seconds": 0.206776,
+      "text": "split"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "split false refusal control",
+      "seconds": 0.181648,
+      "text": "split"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "realizable",
+      "name": "allowance realizable",
+      "seconds": 5.084843,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance canonical legs",
+      "seconds": 3.190969,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance terminal outputs zero outside created",
+      "seconds": 2.645463,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance total never exceeds holding",
+      "seconds": 3.448712,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance pay <= request",
+      "seconds": 2.813816,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance pay <= holding",
+      "seconds": 3.214802,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance same-week cap and counter",
+      "seconds": 3.322143,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance new-week reset",
+      "seconds": 2.733712,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance request recipient and immediate kind",
+      "seconds": 2.690802,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance exact lock boundary pays 40",
+      "seconds": 1.43393,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance same-week remaining cap pays 20",
+      "seconds": 1.419542,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance created sets terminal and no ordinary wake",
+      "seconds": 1.482206,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance created mode 1 terminal recipient is payer",
+      "seconds": 1.274422,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "allowance created other modes terminal recipient is owner",
+      "seconds": 1.167728,
+      "text": "allowance"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "allowance wrong-party draw control",
+      "seconds": 1.297798,
+      "text": "allowance"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "allowance early-draw control",
+      "seconds": 1.306573,
+      "text": "allowance"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "allowance wrapped-lock overflow control",
+      "seconds": 1.375292,
+      "text": "allowance"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "allowance terminal-boundary request control",
+      "seconds": 1.361892,
+      "text": "allowance"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "realizable",
+      "name": "rent realizable",
+      "seconds": 3.141982,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent canonical legs",
+      "seconds": 2.025633,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent terminal outputs always zero",
+      "seconds": 2.354116,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent created sets month zero and first wake",
+      "seconds": 0.375799,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent valid current-month due pays once and marks month",
+      "seconds": 0.414215,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent next wake clamps anchor to next month length",
+      "seconds": 0.395616,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent first stored wake boundary pays 100",
+      "seconds": 0.425585,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent expired occurrence advances only wake",
+      "seconds": 2.616388,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent Jan31 wake on Feb1 pays zero and does not mark February",
+      "seconds": 0.436419,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent short balance preserves occurrence marker and stored wake",
+      "seconds": 0.38652,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent non-due default preserves marker and stored wake",
+      "seconds": 2.128664,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "rent total never exceeds source",
+      "seconds": 2.293274,
+      "text": "rent"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "rent short-balance payment control",
+      "seconds": 0.594849,
+      "text": "rent"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "rent zero stored wake payment control",
+      "seconds": 0.43455,
+      "text": "rent"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "rent early stored wake payment control",
+      "seconds": 0.887618,
+      "text": "rent"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "rent repeated-month payment control",
+      "seconds": 0.804779,
+      "text": "rent"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "realizable",
+      "name": "royalty realizable",
+      "seconds": 0.956734,
+      "text": "royalty"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "royalty canonical legs",
+      "seconds": 1.359062,
+      "text": "royalty"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "royalty terminal outputs always zero",
+      "seconds": 1.090663,
+      "text": "royalty"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "royalty wide-bps amount <= arrival",
+      "seconds": 81.140101,
+      "text": "royalty"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "royalty exact 101 at 2000bp routes 20 and net 81",
+      "seconds": 0.21701,
+      "text": "royalty"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "royalty zero share has no legs",
+      "seconds": 0.181723,
+      "text": "royalty"
+    },
+    {
+      "actual": "T",
+      "error": "",
+      "expected": "T",
+      "kind": "valid",
+      "name": "royalty non-arrival has no legs",
+      "seconds": 0.181465,
+      "text": "royalty"
+    },
+    {
+      "actual": "F",
+      "error": "",
+      "expected": "F",
+      "kind": "valid",
+      "name": "royalty wrong-share control",
+      "seconds": 0.201822,
+      "text": "royalty"
+    }
+  ],
+  "complete": true,
+  "engine_seconds": 149.606557,
+  "environment": {
+    "binding_calls": "tau.realizable/tau.valid; result.value True/False/None",
+    "cpu_count": 4,
+    "engine_pin": "tau-lang v0.8.6 0cfd91ba",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.60-instabox-x86_64-with-glibc2.41",
+    "processor": "",
+    "python": "3.15.0rc3 (main, Oct  3 2026, 01:07:55) [Clang 22.1.3 ]",
+    "tau_distribution": "0.8.6",
+    "tau_module": "/data/home/b01v5/venv/lib/python3.15/site-packages/tau/__init__.py"
+  },
+  "expected_false_control_count": 11,
+  "expected_true_count": 42,
+  "host_evidence_not_formula_evidence": [
+    "The host rejects sum(legs)>source and applies all four legs atomically.",
+    "Revised terminal ABI: created alone may write o236 terminal_at and o238 terminal_recipient; the host stores them immutably on the new holding.",
+    "At terminal_at the generic consensus escrow sweep pays the entire remaining holding directly to terminal_recipient, fee zero, closes it, and performs no Tau evaluation, o5 check or signer check. This is not allowance-specific host logic.",
+    "Split mode 1 holds 200 of 1,000 under allowance slot i210 for beneficiary i222; the host leaves 800 as net free credit and runs the referenced allowance slot's created step.",
+    "Royalty routing is single-hop: a rule-made credit starts no arrival rule.",
+    "Install/config checks reject self-route, invalid destinations, royalty bps>=10000 and rent anchors outside 1..31."
+  ],
+  "raw_check_log": "agentproof_checks.jsonl",
+  "realizable_count": 4,
+  "schema": "b01-v5-real-engine-proof-v1",
+  "slowest_check": {
+    "actual": "T",
+    "error": "",
+    "expected": "T",
+    "kind": "valid",
+    "name": "royalty wide-bps amount <= arrival",
+    "seconds": 81.140101,
+    "text": "royalty"
+  },
+  "texts": [
+    {
+      "all_expected": true,
+      "checks": 11,
+      "length_chars": 2734,
+      "name": "split",
+      "sha256": "2487cba15e3224357370a360ddbed19f64e68d3a6193d0dde25fcce9f2a16a02",
+      "total_seconds": 3.297325
+    },
+    {
+      "all_expected": true,
+      "checks": 18,
+      "length_chars": 18028,
+      "name": "allowance",
+      "sha256": "2babc07140f1329fbdd78241938a88843dd17628ce417b7d0491dafdc2e43b59",
+      "total_seconds": 41.264645
+    },
+    {
+      "all_expected": true,
+      "checks": 16,
+      "length_chars": 4769,
+      "name": "rent",
+      "sha256": "0c0dd581871b9b1aaa278002ce76773fedaa319f2dd7e337adc740cf73693745",
+      "total_seconds": 19.716007
+    },
+    {
+      "all_expected": true,
+      "checks": 8,
+      "length_chars": 2732,
+      "name": "royalty",
+      "sha256": "7084dbe8d854ab823464e7eec6fc30be6ad3c185281a1652f9c8d23aa2fe65e0",
+      "total_seconds": 85.32858
+    }
+  ],
+  "unexpected_count": 0,
+  "valid_count": 49,
+  "wall_seconds": 149.626397
+}

@@ -1,0 +1,64 @@
+# Bounty 01 v5 design evidence
+
+This directory supports the design discussion on `IDNI/tau-testnet#34`.
+It is not a B01 implementation and not a pull request.
+
+Base: main `920e551cef6c77c93dd8d82570259a3bf7df28bf`.
+Engine: Tau v0.8.6, tau-lang commit `0cfd91ba`.
+
+## Evidence levels
+
+- `proof.py`: direct native `realizable` and `valid` checks for the four exact Tau texts.
+- `worker_measure.py`: real node `WorkerSession` measurements and output assertions.
+- `node_measure.py`: real `sendtx` and `createblock` probes through the existing op-0 path. Its local shared-rule overrides and exact-text shape exceptions are disclosed in the public evidence.
+- `scheduler_model.py`, `policy_model.py`, `payment_commitments.py`, `record_encoding.py`: executable host models. These are not Tau evaluation, main's real `o5` engine, B01 settlement, automatic-sweep implementation or a deterministic meter.
+- `public/`: copies of the three issue comments.
+
+The node probes do not implement B01 leg settlement, automatic sweeps, new install RPCs or payment-record roots. No file in this directory claims that they do.
+
+## Reproduce the host model
+
+Use Python 3.15 or later for the repository workflow:
+
+```bash
+cd evidence/b01_v5
+python host_model_proof.py
+```
+
+Expected recorded result: 37 tests, 0 failures, 0 errors and 0 skipped.
+`host_model_results.json` contains the exact source hashes.
+
+## Reproduce the public evidence files
+
+```bash
+cd evidence/b01_v5
+python make_evidence.py
+```
+
+The generator reads the recorded raw results and writes the two evidence files in
+`public/`. It asserts that every displayed hypothesis and conclusion is the exact
+pair in the recorded formula.
+
+## Rerun the native proof
+
+Install the official `tau-nanobind` 0.8.6 binding in a virtual environment, then:
+
+```bash
+cd evidence/b01_v5
+python proof.py --output-prefix ci_proof_
+python verify_reproduction.py --prefix ci_proof_
+```
+
+The verifier compares all 53 semantic results, every exact formula and every text
+hash with the recorded artifacts. Timings and platform details are expected to
+change. A local wall-clock timeout is not a Tau verdict.
+
+## Raw artifacts
+
+- `proof_results.json`, `proof_checks.jsonl`, `proof_evidence.md`
+- `worker_final.json`
+- `node_split_final.json`, `node_allowance_final.json`, `node_rent_final.json`, `node_royalty_final.json`
+- `host_model_results.json`, `host_model_run.txt`
+
+The original `proof.py` SHA-256 is
+`8c40cced2e94bf0eb441476b99df508a3bfc9f1300bf0c444f0c6874ee1f6bde`.
