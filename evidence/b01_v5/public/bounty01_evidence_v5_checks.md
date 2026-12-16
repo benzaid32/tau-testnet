@@ -52,6 +52,19 @@ The files are `scheduler_model.py`, `policy_model.py`, `payment_commitments.py`,
 - `record_encoding.py`: `aaab2b61076e0e292b97947ef24354d2a534cb07873396792443536297bdb4b5`
 - `host_model_proof.py`: `1d8087cdb3c155fe9d6de9aa5e4cccc1422045283c8c740503d8c06efdd38929`
 
+## Supplemental native royalty rounding
+
+These four new direct Tau 0.8.6 checks ran on Windows-11-10.0.26200-SP0 with tau-nanobind 0.8.6. They are separate from the original 53-check Linux package. They do not change its texts, script hash or timings. Total new engine time: 5980.131734s.
+
+- royalty universal floor quotient bounds. Expected T, got T. 5978.533794s.
+- royalty maximum gross and 9999bp exact. Expected T, got T. 0.542543s.
+- royalty one unit gross has zero share and no leg. Expected T, got T. 0.515087s.
+- royalty floor off-by-one control. Expected F, got F. 0.540310s.
+
+The universal check proves the quotient lower and upper bounds, not only `share <= gross`. The exact maximum case is gross 16,777,215 at 9,999 basis points: share 16,775,537 and remainder 1,678. The one-unit case has no leg. The off-by-one control is expected F.
+
+`rounding_proof.py` SHA-256: `a73f3d1f5d3269f7bee3734802a17426cea8a9905444f2f8396823a11247c497`. Exact formulas and reports are in `rounding_results.json`. This remains direct native evidence, not host settlement or meter evidence.
+
 ## Native two-of-three work escrow
 
 This is an original fifth Tau text for #63. It ran on Windows-11-10.0.26200-SP0 with tau-nanobind 0.8.6. The exact text is 16932 characters with SHA-256 `f0466c51490a9ed5f75b4019421b511a10a6e65464129ab51ed076c26eaf3bbd`. 12 direct native checks took 180.891015s together.

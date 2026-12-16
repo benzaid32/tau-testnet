@@ -11,6 +11,7 @@ Engine: Tau v0.8.6, tau-lang commit `0cfd91ba`.
 - `proof.py`: direct native `realizable` and `valid` checks for the four exact payment texts.
 - `escrow_proof.py`: 12 direct native checks for the original two-of-three work-escrow text, including alias and duplicate refusal and the exact four-leg payout.
 - `uniqueness_proof.py`: the mandatory install uniqueness construction, a passing split proof and an expected-F ambiguous control.
+- `rounding_proof.py`: four recorded native royalty checks, including universal floor bounds, maximum gross, zero share and an expected-F off-by-one control. The universal query took 5,978.534 seconds locally and is not rerun in CI.
 - `stress/`: 16 original adversarial texts, 85 fresh-process direct calls, same-process history observations and disclosed Windows worker-spawn failures. Timeouts are no semantic verdict, not F results.
 - `follower/`: 14 current-node op-0 checks with separate processes and databases, canonical block serialization, restart, replay and a one-block-longer reorg. This is not B01 settlement evidence.
 - `settlement_prototype/`: five real-node scenarios through disclosed local hooks, with independent split and composition followers. This is not production integration, durable payment state, metering or full B01.

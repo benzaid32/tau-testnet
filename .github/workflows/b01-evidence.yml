@@ -2,7 +2,7 @@ name: B01 design evidence
 
 on:
   push:
-    branches: [bounty-01-v5-evidence]
+    branches: [bounty-01-v5-evidence, main]
     paths:
       - '.github/workflows/b01-evidence.yml'
       - 'evidence/b01_v5/**'
@@ -41,7 +41,7 @@ jobs:
             evidence/b01_v5/host_model_run.txt
 
   native-proof:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +75,7 @@ jobs:
             evidence/b01_v5/uniqueness_results.json
 
   native-stress:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -87,6 +87,9 @@ jobs:
       - name: Generate the original adversarial corpus
         working-directory: evidence/b01_v5/stress
         run: python stress_generator.py
+      - name: Start a clean CI stress record
+        working-directory: evidence/b01_v5/stress
+        run: Remove-Item -Force stress_results.jsonl, stress_report.md
       - name: Run all fresh-process stress calls
         working-directory: evidence/b01_v5/stress
         run: python stress_runner.py --fresh --run-id direct-cold --timeout-seconds 25

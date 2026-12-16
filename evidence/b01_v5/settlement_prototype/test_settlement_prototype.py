@@ -28,7 +28,8 @@ def results():
                        env=env, check=True, timeout=1200)
     data = json.loads(RESULTS.read_text(encoding="utf-8"))
     assert data["status"] == "passed"
-    assert data["script_sha256"] == hashlib.sha256(PROBE.read_bytes()).hexdigest()
+    canonical_source = PROBE.read_bytes().replace(b"\r\n", b"\n")
+    assert data["script_sha256"] == hashlib.sha256(canonical_source).hexdigest()
     return data
 
 
