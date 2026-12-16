@@ -41,7 +41,7 @@ jobs:
             evidence/b01_v5/host_model_run.txt
 
   native-proof:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install official Tau binding
-        run: python -m pip install tau-nanobind==0.8.6
+        run: python -m pip install "https://github.com/IDNI/tau-lang/releases/download/v0.8.6/tau_nanobind-0.8.6-cp314-cp314-manylinux_2_39_x86_64.whl#sha256=46f579dce56def20f493e2ba329628f6308333edd751c5f649125155e9cb8b7d"
       - name: Run all native checks
         working-directory: evidence/b01_v5
         run: python proof.py --output-prefix ci_proof_
@@ -75,7 +75,7 @@ jobs:
             evidence/b01_v5/uniqueness_results.json
 
   native-stress:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -83,13 +83,13 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install official Tau binding
-        run: python -m pip install tau-nanobind==0.8.6
+        run: python -m pip install "https://github.com/IDNI/tau-lang/releases/download/v0.8.6/tau_nanobind-0.8.6-cp314-cp314-manylinux_2_39_x86_64.whl#sha256=46f579dce56def20f493e2ba329628f6308333edd751c5f649125155e9cb8b7d"
       - name: Generate the original adversarial corpus
         working-directory: evidence/b01_v5/stress
         run: python stress_generator.py
       - name: Start a clean CI stress record
         working-directory: evidence/b01_v5/stress
-        run: Remove-Item -Force stress_results.jsonl, stress_report.md
+        run: rm -f stress_results.jsonl stress_report.md
       - name: Run all fresh-process stress calls
         working-directory: evidence/b01_v5/stress
         run: python stress_runner.py --fresh --run-id direct-cold --timeout-seconds 25
